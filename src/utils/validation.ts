@@ -48,7 +48,7 @@ export function buildWhatsAppReminderMessage(event: {
   instructions?: string
 }): string {
   const lines = [
-    `*TeamConnect Event Reminder*`,
+    `*Team Connect Event Reminder*`,
     ``,
     `*Event:* ${event.title}`,
     `*Date:* ${event.event_date}`,
@@ -61,7 +61,7 @@ export function buildWhatsAppReminderMessage(event: {
   if (event.instructions?.trim()) {
     lines.push(``, `*Instructions:*`, event.instructions.trim())
   }
-  lines.push(``, `Please be on time and check TeamConnect Events for updates.`)
+  lines.push(``, `Please be on time and check Team Connect Events for updates.`)
   return lines.join('\n')
 }
 
@@ -72,10 +72,17 @@ export function isUserCurrentlyActive(
   lastSeenAt?: string | null,
   nowMs = Date.now(),
 ): boolean {
-  if (!isOnline || !lastSeenAt) return false
+  if (!lastSeenAt) return false
   const seenMs = new Date(lastSeenAt).getTime()
   if (Number.isNaN(seenMs)) return false
-  return nowMs - seenMs <= PRESENCE_ACTIVE_THRESHOLD_MINUTES * 60 * 1000
+  const diffMs = nowMs - seenMs
+  if (diffMs > PRESENCE_ACTIVE_THRESHOLD_MINUTES * 60 * 1000) {
+    return false
+  }
+  if (isOnline === false && diffMs > 20 * 1000) {
+    return false
+  }
+  return true
 }
 
 export function formatLastActiveMinutes(

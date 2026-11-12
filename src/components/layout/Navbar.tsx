@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Bell, CheckCheck, LogOut, Menu, MessageCircle, Moon, Search, Settings, Sun } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
+import { Bell, LogOut, Menu, Moon, Search, Sun } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 import { useNotifications } from '../../hooks/useNotifications'
 import { getDashboardPath, getUserDisplayName } from '../../types/auth'
 import { Avatar, BrandLogo } from '../ui'
+import NotificationDropdown from './NotificationDropdown'
 
 interface NavbarProps {
   onMenuToggle: () => void
@@ -14,31 +15,11 @@ interface NavbarProps {
 export default function Navbar({ onMenuToggle }: NavbarProps) {
   const { user, profile, avatarUrl, role, signOut } = useAuth()
   const { theme, toggleTheme } = useTheme()
-  const {
-    notifications,
-    unreadPrivateCount,
-    totalUnreadCount,
-    preferences,
-    updatePreferences,
-    markRead,
-    markAllRead,
-  } = useNotifications()
+  const { totalUnreadCount } = useNotifications()
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')
   const [notifOpen, setNotifOpen] = useState(false)
-  const [showPrefs, setShowPrefs] = useState(false)
-  const notifRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!notifOpen) return
-    const onDocClick = (event: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
-        setNotifOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onDocClick)
-    return () => document.removeEventListener('mousedown', onDocClick)
-  }, [notifOpen])
+  const bellButtonRef = useRef<HTMLButtonElement | null>(null)
 
   const displayName =
     profile?.full_name?.trim() ||
@@ -118,8 +99,9 @@ export default function Navbar({ onMenuToggle }: NavbarProps) {
           </button>
 
           {/* Notification Center */}
-          <div ref={notifRef} className="relative">
+          <div className="relative">
             <button
+              ref={bellButtonRef}
               type="button"
               onClick={() => setNotifOpen((prev) => !prev)}
               aria-label="Notifications"
@@ -134,116 +116,11 @@ export default function Navbar({ onMenuToggle }: NavbarProps) {
               )}
             </button>
 
-            {notifOpen && (
-              <div className="absolute right-0 mt-2.5 w-80 sm:w-96 glass-navy rounded-3xl p-4 border border-white/25 shadow-2xl z-50 animate-modal-in">
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/15">
-                  <div>
-                    <p className="text-sm font-semibold text-white">Notifications</p>
-                    <p className="text-[11px] text-slate-300">
-                      {totalUnreadCount} unread alert{totalUnreadCount === 1 ? '' : 's'}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowPrefs((s) => !s)}
-                      title="Notification preferences"
-                      className="p-1.5 rounded-full hover:bg-white/15 text-slate-200 hover:text-white"
-                    >
-                      <Settings className="w-4 h-4" />
-                    </button>
-                    {notifications.some((n) => !n.is_read) && (
-                      <button
-                        type="button"
-                        onClick={() => void markAllRead()}
-                        className="text-xs text-cyan-200 hover:text-white inline-flex items-center gap-1 px-2 py-1 rounded-full hover:bg-white/10"
-                      >
-                        <CheckCheck className="w-3.5 h-3.5" />
-                        Read all
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {showPrefs && (
-                  <div className="my-2.5 p-3 rounded-2xl bg-white/10 border border-white/15 space-y-2 text-xs text-slate-100">
-                    <p className="font-semibold text-white">Popup Preferences</p>
-                    {(
-                      [
-                        ['group_messages', 'Group Chat popups'],
-                        ['private_messages', 'Private Message popups'],
-                        ['event_reminders', 'Event Reminder alerts'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <label key={key} className="flex items-center justify-between gap-2 cursor-pointer">
-                        <span>{label}</span>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(preferences[key])}
-                          onChange={(e) =>
-                            void updatePreferences({
-                              ...preferences,
-                              [key]: e.target.checked,
-                            })
-                          }
-                          className="accent-cyan-400"
-                        />
-                      </label>
-                    ))}
-                  </div>
-                )}
-
-                {unreadPrivateCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNotifOpen(false)
-                      navigate('/chat?tab=dm')
-                    }}
-                    className="w-full mt-2.5 p-2.5 rounded-2xl bg-cyan-500/15 border border-cyan-300/35 text-left flex items-center justify-between gap-2 hover:bg-cyan-500/25 transition-colors"
-                  >
-                    <span className="inline-flex items-center gap-2 text-xs font-medium text-cyan-100">
-                      <MessageCircle className="w-4 h-4 text-cyan-300" />
-                      {unreadPrivateCount} unread private message{unreadPrivateCount === 1 ? '' : 's'}
-                    </span>
-                    <span className="text-[11px] font-semibold text-cyan-200">Open Chat</span>
-                  </button>
-                )}
-
-                <div className="mt-2.5 max-h-72 overflow-y-auto space-y-2">
-                  {notifications.length === 0 ? (
-                    <p className="text-xs text-slate-300 text-center py-6">
-                      No notifications yet.
-                    </p>
-                  ) : (
-                    notifications.slice(0, 15).map((notif) => (
-                      <button
-                        key={notif.id}
-                        type="button"
-                        onClick={() => {
-                          void markRead(notif.id)
-                          setNotifOpen(false)
-                          if (notif.link_path) {
-                            navigate(notif.link_path)
-                          }
-                        }}
-                        className={`w-full text-left p-2.5 rounded-2xl border transition-colors ${
-                          notif.is_read
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white/15 border-cyan-300/35 text-white'
-                        } hover:bg-white/20`}
-                      >
-                        <p className="text-xs font-semibold truncate">{notif.title}</p>
-                        <p className="text-[11px] text-slate-200 line-clamp-2 mt-0.5">{notif.body}</p>
-                        <p className="text-[10px] text-slate-400 mt-1">
-                          {new Date(notif.created_at).toLocaleString()}
-                        </p>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
+            <NotificationDropdown
+              isOpen={notifOpen}
+              onClose={() => setNotifOpen(false)}
+              anchorRef={bellButtonRef}
+            />
           </div>
 
           <Link

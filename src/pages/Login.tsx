@@ -191,7 +191,7 @@ export default function Login() {
           {displayImageUrl && (
             <LoginDisplayPhotoFrame
               src={displayImageUrl}
-              alt="TeamConnect workspace showcase"
+              alt="Team Connect workspace showcase"
             />
           )}
         </div>
@@ -213,7 +213,7 @@ export default function Login() {
         <div className="w-full max-w-md glass-surface rounded-[30px] p-6 sm:p-8">
           <div className="mb-5">
             <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-normal leading-[1.35] break-words">
-              Sign in to TeamConnect
+              Sign in to Team Connect
             </h2>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed tracking-normal mt-1.5">
               Choose your portal login method below.

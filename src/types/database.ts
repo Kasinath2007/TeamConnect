@@ -30,6 +30,7 @@ export interface Profile {
   github_url?: string | null
   linkedin_url?: string | null
   last_seen_at?: string | null
+  last_active_at?: string | null
   is_online?: boolean
   notification_preferences?: NotificationPreferences
   created_at: string
@@ -312,4 +313,17 @@ export interface PrivateMessageAuditItem {
   is_read: boolean
   read_at: string | null
   created_at: string
+}
+
+export interface PrivateConversationSummary {
+  participant_a_id: string
+  participant_a_member_id: string
+  participant_a_name: string
+  participant_b_id: string
+  participant_b_member_id: string
+  participant_b_name: string
+  total_messages: number
+  unread_messages: number
+  last_message_content: string
+  last_message_at: string
 }

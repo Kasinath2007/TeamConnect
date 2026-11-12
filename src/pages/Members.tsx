@@ -261,6 +261,7 @@ export default function Members() {
                         {member.approval_status}
                       </Badge>
                       <PresenceBadge
+                        userId={member.id}
                         isOnline={member.is_online}
                         lastSeenAt={member.last_seen_at}
                         compact

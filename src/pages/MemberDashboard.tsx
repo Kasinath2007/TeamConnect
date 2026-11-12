@@ -353,7 +353,11 @@ export default function MemberDashboard() {
               </span>
             </Badge>
             {profile?.member_id && <Badge variant="info">{profile.member_id}</Badge>}
-            <PresenceBadge isOnline={profile?.is_online} lastSeenAt={profile?.last_seen_at} />
+            <PresenceBadge
+              userId={profile?.id}
+              isOnline={profile?.is_online}
+              lastSeenAt={profile?.last_seen_at}
+            />
           </div>
           <p className="section-subtitle mt-1">
             Welcome back, {displayName}. Manage your personal profile, view your team and projects, and chat with your colleagues.
@@ -404,7 +408,7 @@ export default function MemberDashboard() {
                 Complete Your Profile: GitHub &amp; LinkedIn Required
               </h2>
               <p className="text-xs sm:text-sm text-slate-200 mt-1">
-                Please add your GitHub and LinkedIn profile URLs to complete your TeamConnect member profile.
+                Please add your GitHub and LinkedIn profile URLs to complete your Team Connect member profile.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -193,7 +193,11 @@ export default function MemberDetail() {
                     </span>
                   </Badge>
                 )}
-                <PresenceBadge isOnline={profile.is_online} lastSeenAt={profile.last_seen_at} />
+                <PresenceBadge
+                  userId={profile.id}
+                  isOnline={profile.is_online}
+                  lastSeenAt={profile.last_seen_at}
+                />
               </div>
               <div className="flex flex-wrap items-center gap-4 text-sm text-slate-200">
                 <span className="inline-flex items-center gap-1.5">

@@ -25,6 +25,7 @@ import {
 } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import {
+  adminDispatchEventReminder,
   createEventWithReminders,
   deleteEvent,
   fetchEventsWithReminders,
@@ -62,10 +63,11 @@ export default function Events() {
 
   const [events, setEvents] = useState<EventWithReminders[]>([])
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<'upcoming' | 'completed'>('upcoming')
+  const [tab, setTab] = useState<'upcoming' | 'completed' | 'history'>('upcoming')
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [runningAutomation, setRunningAutomation] = useState(false)
+  const [dispatchingReminderId, setDispatchingReminderId] = useState<string | null>(null)
 
   // Modal state (Admin create/edit)
   const [modalOpen, setModalOpen] = useState(false)
@@ -129,6 +131,20 @@ export default function Events() {
       completed: completed.reverse(),
     }
   }, [events, nowMs])
+
+  const allRemindersList = useMemo(() => {
+    const list: Array<{ event: EventWithReminders; reminder: EventReminder }> = []
+    for (const ev of events) {
+      for (const rem of ev.reminders) {
+        list.push({ event: ev, reminder: rem })
+      }
+    }
+    return list.sort(
+      (a, b) =>
+        new Date(b.reminder.scheduled_for).getTime() -
+        new Date(a.reminder.scheduled_for).getTime(),
+    )
+  }, [events])
 
   const displayedEvents = tab === 'upcoming' ? categorized.upcoming : categorized.completed
 
@@ -242,6 +258,22 @@ export default function Events() {
     }
   }
 
+  async function handleDispatchReminder(reminderId: string, force = true) {
+    try {
+      setDispatchingReminderId(reminderId)
+      setError(null)
+      const res = await adminDispatchEventReminder(reminderId, force)
+      setSuccess(
+        `Dispatched in-app reminder to ${res.notifications_dispatched} approved member(s). Check notification bell!`,
+      )
+      await loadEvents()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to dispatch reminder.')
+    } finally {
+      setDispatchingReminderId(null)
+    }
+  }
+
   async function handleCopyMessage(ev: EventWithReminders) {
     const msg = buildWhatsAppReminderMessage(ev)
     try {
@@ -337,10 +369,114 @@ export default function Events() {
         >
           Completed History ({categorized.completed.length})
         </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setTab('history')}
+            className={`px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
+              tab === 'history'
+                ? 'glass-active-lens text-white border-white/40'
+                : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/15'
+            }`}
+          >
+            Reminder History ({allRemindersList.length})
+          </button>
+        )}
       </div>
 
-      {/* Events List */}
-      {displayedEvents.length === 0 ? (
+      {/* Events List or Reminder History Table */}
+      {tab === 'history' ? (
+        <Card className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-white/15">
+            <div>
+              <h2 className="text-sm font-semibold text-white uppercase tracking-wider">
+                Automated Reminder Delivery History
+              </h2>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Full delivery audit across all scheduled 7-day, 2-day, night-before, and WhatsApp reminders.
+              </p>
+            </div>
+            <div className="text-xs text-slate-300">
+              Total schedules: <strong className="text-white">{allRemindersList.length}</strong>
+            </div>
+          </div>
+
+          {allRemindersList.length === 0 ? (
+            <EmptyState
+              icon={<Bell className="w-6 h-6" />}
+              title="No reminders recorded"
+              description="Scheduled reminders will appear here when events are created or published."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-white/15 text-slate-300">
+                    <th className="py-2.5 px-3">Event Title</th>
+                    <th className="py-2.5 px-3">Reminder Tier</th>
+                    <th className="py-2.5 px-3">Scheduled For</th>
+                    <th className="py-2.5 px-3">Channel</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Sent / Log Time</th>
+                    <th className="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10 text-slate-200">
+                  {allRemindersList.map(({ event: ev, reminder: rem }) => (
+                    <tr key={rem.id} className="hover:bg-white/5 transition-colors">
+                      <td className="py-2.5 px-3 font-semibold text-white">
+                        {ev.title}
+                        <span className="block text-[11px] text-slate-400 font-normal">
+                          {ev.event_date}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge variant="default">{REMINDER_LABELS[rem.reminder_type]}</Badge>
+                      </td>
+                      <td className="py-2.5 px-3 tabular-nums">
+                        {new Date(rem.scheduled_for).toLocaleString([], {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </td>
+                      <td className="py-2.5 px-3 capitalize">
+                        {rem.delivery_channel === 'in_app' ? 'In-App Bell' : 'WhatsApp Group'}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge variant={REMINDER_STATUS_VARIANT[rem.status]}>
+                          {rem.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 tabular-nums text-slate-400">
+                        {rem.sent_at
+                          ? new Date(rem.sent_at).toLocaleString([], {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : 'Pending'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={dispatchingReminderId === rem.id}
+                          onClick={() => void handleDispatchReminder(rem.id, true)}
+                        >
+                          {dispatchingReminderId === rem.id ? 'Sending...' : 'Test Send'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      ) : displayedEvents.length === 0 ? (
         <Card>
           <EmptyState
             icon={<CalendarDays className="w-7 h-7" />}
@@ -462,6 +598,17 @@ export default function Events() {
                             <Badge variant={REMINDER_STATUS_VARIANT[rem.status]}>
                               {rem.status}
                             </Badge>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                disabled={dispatchingReminderId === rem.id}
+                                onClick={() => void handleDispatchReminder(rem.id, true)}
+                                className="ml-1 text-[10px] text-cyan-200 hover:text-white underline font-semibold cursor-pointer disabled:opacity-50"
+                                title="Dispatch this reminder in-app immediately to all members"
+                              >
+                                {dispatchingReminderId === rem.id ? 'Sending...' : 'Test Send'}
+                              </button>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -653,7 +800,7 @@ export default function Events() {
           <div className="space-y-4">
             <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-300/30 text-xs text-amber-100 leading-relaxed">
               Note: WhatsApp Business Cloud API does not support automated sending to group
-              invitation links. Copy the prepared reminder below, open the TeamConnect WhatsApp
+              invitation links. Copy the prepared reminder below, open the Team Connect WhatsApp
               group, paste and send, then click <strong>Mark as Sent</strong> to log delivery.
             </div>
             <textarea

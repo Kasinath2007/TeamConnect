@@ -8,6 +8,7 @@ import {
   MessageSquare,
   CalendarDays,
   Info,
+  Lock,
   Settings2,
   LogOut,
   X,
@@ -42,7 +43,10 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
   const navItems = [
     { to: dashboardPath, icon: LayoutDashboard, label: 'Dashboard' },
     ...(isAdmin
-      ? [{ to: '/admin/control', icon: Settings2, label: 'Admin Control' }]
+      ? [
+          { to: '/admin/control', icon: Settings2, label: 'Admin Control' },
+          { to: '/admin/private-audit', icon: Lock, label: 'Private Audit' },
+        ]
       : []),
     { to: '/members', icon: Users, label: 'Members' },
     { to: '/teams', icon: UsersRound, label: 'Teams' },

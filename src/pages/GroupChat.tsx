@@ -31,7 +31,7 @@ export default function GroupChat() {
           <p className="section-subtitle mt-1">
             {activeTab === 'dm'
               ? 'One-to-one private conversations with @MemberID mention support.'
-              : 'Real-time group messaging across all approved TeamConnect members and administrators. Type @MemberID to start a private chat.'}
+              : 'Real-time group messaging across all approved Team Connect members and administrators. Type @MemberID to start a private chat.'}
           </p>
         </div>
 

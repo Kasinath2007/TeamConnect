@@ -27,7 +27,7 @@ export default function BrandLogo({
       {activeUrl ? (
         <img
           src={activeUrl}
-          alt="TeamConnect logo"
+          alt="Team Connect logo"
           style={{ height: `${displayHeight}px`, maxWidth: `${Math.round(displayHeight * 2.5)}px` }}
           className="object-contain rounded-xl shadow-[0_6px_18px_rgba(3,6,20,0.45)] bg-white/95 p-0.5 border border-white/60"
         />
@@ -54,7 +54,7 @@ export default function BrandLogo({
             }`
           }
         >
-          TeamConnect
+          Team Connect
         </span>
       )}
     </div>

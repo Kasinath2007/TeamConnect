@@ -357,6 +357,7 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
                     </div>
                   </div>
                   <PresenceBadge
+                    userId={member.id}
                     isOnline={member.is_online}
                     lastSeenAt={member.last_seen_at}
                     compact

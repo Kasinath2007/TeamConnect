@@ -68,7 +68,7 @@ export default function AboutUs() {
             <Badge variant="info">
               <span className="inline-flex items-center gap-1">
                 <Info className="w-3.5 h-3.5" />
-                TeamConnect
+                Team Connect
               </span>
             </Badge>
           </div>
@@ -78,7 +78,7 @@ export default function AboutUs() {
         </div>
       </div>
 
-      {/* About TeamConnect Hero Section */}
+      {/* About Team Connect Hero Section */}
       <Card variant="iridescent" padding="lg" className="relative overflow-hidden">
         <div
           aria-hidden="true"
@@ -100,7 +100,7 @@ export default function AboutUs() {
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                About TeamConnect
+                About Team Connect
               </h2>
               <p className="text-sm sm:text-base font-medium text-cyan-200 mt-0.5">
                 Connecting People. Building Teams. Achieving Goals.
@@ -111,7 +111,7 @@ export default function AboutUs() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-sm sm:text-base leading-relaxed text-[#dbe6ff]">
             <div className="space-y-4">
               <p>
-                TeamConnect is a team collaboration and management platform designed to bring
+                Team Connect is a team collaboration and management platform designed to bring
                 people together and make teamwork easier, smarter, and more organised.
               </p>
               <p>
@@ -121,12 +121,12 @@ export default function AboutUs() {
             </div>
             <div className="space-y-4">
               <p>
-                With TeamConnect, administrators can manage members, organise teams, assign
+                With Team Connect, administrators can manage members, organise teams, assign
                 projects, monitor progress, and keep everyone connected. Members can view their
                 teams, participate in group discussions, and stay updated on their activities.
               </p>
               <p>
-                We believe that great teamwork leads to great achievements. TeamConnect is built to
+                We believe that great teamwork leads to great achievements. Team Connect is built to
                 make collaboration simple, transparent, and effective.
               </p>
             </div>
@@ -216,7 +216,7 @@ export default function AboutUs() {
               <div className="w-28 h-36 sm:w-32 sm:h-40 md:w-36 md:h-44 rounded-3xl p-1 bg-gradient-to-br from-white/40 via-cyan-300/30 to-violet-400/35 border border-white/30 backdrop-blur-md shadow-[0_16px_38px_-10px_rgba(34,211,238,0.45)]">
                 <img
                   src="/images/kasinath-about.jpg"
-                  alt="Kasinath, Founder and Creator of TeamConnect"
+                  alt="Kasinath, Founder and Creator of Team Connect"
                   className="w-full h-full rounded-[20px] object-cover object-center"
                 />
               </div>
@@ -232,11 +232,11 @@ export default function AboutUs() {
             <div className="flex-1 min-w-0 space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
                 <h3 className="text-2xl font-bold text-white tracking-tight">Kasinath</h3>
-                <Badge variant="info">Founder &amp; Creator of TeamConnect</Badge>
+                <Badge variant="info">Founder &amp; Creator of Team Connect</Badge>
               </div>
 
               <p className="text-sm sm:text-base font-medium text-cyan-200">
-                Kasinath – Founder &amp; Creator of TeamConnect
+                Kasinath – Founder &amp; Creator of Team Connect
               </p>
 
               <p className="text-sm sm:text-base italic text-[#dce7ff] pt-1">

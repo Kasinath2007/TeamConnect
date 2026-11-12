@@ -108,6 +108,17 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Unauthorized.' }, 401)
     }
 
+    let reqBody: Record<string, unknown> = {}
+    try {
+      reqBody = (await req.json()) as Record<string, unknown>
+    } catch {
+      reqBody = {}
+    }
+    const testReminderId =
+      typeof reqBody.reminderId === 'string' && reqBody.reminderId.trim()
+        ? reqBody.reminderId.trim()
+        : null
+
     const nowIso = new Date().toISOString()
 
     // 1. Auto-mark events ongoing when starts_at <= now < ends_at
@@ -169,12 +180,20 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 4. Process due scheduled reminders for published upcoming events
-    const { data: dueReminders, error: dueErr } = await adminClient
+    // 4. Process due scheduled reminders (or specific test reminder) for published upcoming events
+    let dueQuery = adminClient
       .from('event_reminders')
-      .select('id, event_id, reminder_type, prepared_message, scheduled_for, events!inner(id, title, event_date, start_time, end_time, location, status, is_published)')
-      .eq('status', 'scheduled')
-      .lte('scheduled_for', nowIso)
+      .select(
+        'id, event_id, reminder_type, prepared_message, scheduled_for, events!inner(id, title, event_date, start_time, end_time, location, status, is_published)',
+      )
+
+    if (testReminderId) {
+      dueQuery = dueQuery.eq('id', testReminderId)
+    } else {
+      dueQuery = dueQuery.eq('status', 'scheduled').lte('scheduled_for', nowIso)
+    }
+
+    const { data: dueReminders, error: dueErr } = await dueQuery
 
     if (dueErr) {
       return jsonResponse({ error: dueErr.message }, 500)
@@ -203,7 +222,18 @@ Deno.serve(async (req: Request) => {
 
         const label = REMINDER_LABELS[rem.reminder_type] ?? 'Event Reminder'
         const title = `${label}: ${ev.title}`
-        const bodyText = `${ev.event_date} • ${String(ev.start_time).slice(0, 5)}–${String(ev.end_time).slice(0, 5)}${ev.location ? ` @ ${ev.location}` : ''}`
+        let timingMsg = 'Your event is coming up soon.'
+        if (rem.reminder_type === 'night_before') {
+          timingMsg = 'Your event is coming up tomorrow.'
+        } else if (rem.reminder_type === '2_days_before') {
+          timingMsg = 'Your event is coming up in 2 days.'
+        } else if (rem.reminder_type === '7_days_before') {
+          timingMsg = 'Your event is coming up in 7 days.'
+        }
+
+        const timeStr = String(ev.start_time).slice(0, 5)
+        const locationStr = ev.location ? ` at ${ev.location}` : ''
+        const bodyText = `Reminder: ${timingMsg} (${ev.event_date} • ${timeStr}${locationStr})`
 
         if (recipientIds.length > 0) {
           const rows = recipientIds.map((uid) => ({

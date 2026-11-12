@@ -4,6 +4,7 @@ import ProtectedRoute from './components/auth/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
 import { BrandingProvider } from './context/BrandingContext'
 import { NotificationProvider } from './context/NotificationContext'
+import { PresenceProvider } from './context/PresenceContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { useAuth } from './hooks/useAuth'
 import { getDashboardPath } from './types/auth'
@@ -12,6 +13,7 @@ import Signup from './pages/Signup'
 import ResetPassword from './pages/ResetPassword'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminControlPanel from './pages/AdminControlPanel'
+import AdminPrivateAudit from './pages/AdminPrivateAudit'
 import MemberDashboard from './pages/MemberDashboard'
 import Members from './pages/Members'
 import MemberDetail from './pages/MemberDetail'
@@ -37,39 +39,42 @@ function App() {
       <BrandingProvider>
         <AuthProvider>
           <NotificationProvider>
-            <Routes>
-              <Route path="/login" element={<Login />} />
-              <Route path="/signup" element={<Signup />} />
-              <Route path="/reset-password" element={<ResetPassword />} />
+            <PresenceProvider>
+              <Routes>
+                <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Signup />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
 
-              <Route element={<ProtectedRoute />}>
-                <Route element={<Layout />}>
-                  <Route path="/" element={<RoleRedirect />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route element={<Layout />}>
+                    <Route path="/" element={<RoleRedirect />} />
 
-                  <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-                    <Route path="/admin" element={<AdminDashboard />} />
-                    <Route path="/admin/control" element={<AdminControlPanel />} />
+                    <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                      <Route path="/admin" element={<AdminDashboard />} />
+                      <Route path="/admin/control" element={<AdminControlPanel />} />
+                      <Route path="/admin/private-audit" element={<AdminPrivateAudit />} />
+                    </Route>
+
+                    <Route element={<ProtectedRoute allowedRoles={['member']} />}>
+                      <Route path="/member" element={<MemberDashboard />} />
+                    </Route>
+
+                    <Route path="/members" element={<Members />} />
+                    <Route path="/members/:id" element={<MemberDetail />} />
+                    <Route path="/teams" element={<Teams />} />
+                    <Route path="/teams/:id" element={<TeamDetail />} />
+                    <Route path="/projects" element={<Projects />} />
+                    <Route path="/projects/:id" element={<ProjectDetail />} />
+                    <Route path="/roles" element={<Roles />} />
+                    <Route path="/roles/:id" element={<RoleDetail />} />
+                    <Route path="/events" element={<Events />} />
+                    <Route path="/chat" element={<GroupChat />} />
+                    <Route path="/about" element={<AboutUs />} />
+                    <Route path="*" element={<NotFound />} />
                   </Route>
-
-                  <Route element={<ProtectedRoute allowedRoles={['member']} />}>
-                    <Route path="/member" element={<MemberDashboard />} />
-                  </Route>
-
-                  <Route path="/members" element={<Members />} />
-                  <Route path="/members/:id" element={<MemberDetail />} />
-                  <Route path="/teams" element={<Teams />} />
-                  <Route path="/teams/:id" element={<TeamDetail />} />
-                  <Route path="/projects" element={<Projects />} />
-                  <Route path="/projects/:id" element={<ProjectDetail />} />
-                  <Route path="/roles" element={<Roles />} />
-                  <Route path="/roles/:id" element={<RoleDetail />} />
-                  <Route path="/events" element={<Events />} />
-                  <Route path="/chat" element={<GroupChat />} />
-                  <Route path="/about" element={<AboutUs />} />
-                  <Route path="*" element={<NotFound />} />
                 </Route>
-              </Route>
-            </Routes>
+              </Routes>
+            </PresenceProvider>
           </NotificationProvider>
         </AuthProvider>
       </BrandingProvider>

@@ -76,8 +76,8 @@ export default function ResetPassword() {
               </h1>
               <p className="text-xs text-slate-200">
                 {isForcedReset
-                  ? 'Required before continuing to your TeamConnect workspace'
-                  : 'Set a new password for your TeamConnect account'}
+                  ? 'Required before continuing to your Team Connect workspace'
+                  : 'Set a new password for your Team Connect account'}
               </p>
             </div>
           </div>

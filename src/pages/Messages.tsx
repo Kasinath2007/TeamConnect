@@ -7,7 +7,7 @@ const conversations = [
   { id: 2, name: 'Alice Johnson', lastMessage: 'Can you review the PR?', time: '15 min ago', unread: 1, isGroup: false },
   { id: 3, name: 'Design Team', lastMessage: 'New mockups are ready', time: '1 hour ago', unread: 0, isGroup: true },
   { id: 4, name: 'Bob Smith', lastMessage: 'Sure, I will look into it', time: '3 hours ago', unread: 0, isGroup: false },
-  { id: 5, name: 'General', lastMessage: 'Welcome to TeamConnect!', time: 'Yesterday', unread: 0, isGroup: true },
+  { id: 5, name: 'General', lastMessage: 'Welcome to Team Connect!', time: 'Yesterday', unread: 0, isGroup: true },
 ]
 
 export default function Messages() {

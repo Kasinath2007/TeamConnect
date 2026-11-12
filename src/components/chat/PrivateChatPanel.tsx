@@ -322,6 +322,7 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
                     </div>
                     <div className="mt-0.5">
                       <PresenceBadge
+                        userId={selectedPeer.id}
                         isOnline={selectedPeer.is_online}
                         lastSeenAt={selectedPeer.last_seen_at}
                       />

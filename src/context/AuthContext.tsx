@@ -418,34 +418,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userId = session?.user?.id
     if (!userId) return
 
-    const sendHeartbeat = (online: boolean) => {
-      void supabase.rpc('heartbeat_presence', { p_online: online })
+    let inFlight = false
+    let lastActivityTime = Date.now()
+
+    const onUserActivity = () => {
+      lastActivityTime = Date.now()
     }
 
-    sendHeartbeat(true)
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        sendHeartbeat(true)
+    const activityEvents = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll']
+    activityEvents.forEach((ev) => window.addEventListener(ev, onUserActivity, { passive: true }))
+
+    const sendHeartbeat = async (online: boolean) => {
+      if (inFlight) return
+      inFlight = true
+      try {
+        await supabase.rpc('heartbeat_presence', { p_online: online })
+      } catch {
+        // Non-fatal presence ping
+      } finally {
+        inFlight = false
       }
-    }, 60_000)
+    }
+
+    // Immediate initial heartbeat on sign-in
+    void sendHeartbeat(true)
+
+    // Heartbeat every 30 seconds while tab is active and visible
+    const intervalId = window.setInterval(() => {
+      const isVisible = document.visibilityState === 'visible'
+      const isRecentlyActive = Date.now() - lastActivityTime < 5 * 60 * 1000
+      if (isVisible && isRecentlyActive) {
+        void sendHeartbeat(true)
+      }
+    }, 30_000)
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        sendHeartbeat(true)
+        lastActivityTime = Date.now()
+        void sendHeartbeat(true)
       }
     }
 
-    const handlePageHide = () => {
-      sendHeartbeat(false)
-    }
-
     document.addEventListener('visibilitychange', handleVisibility)
-    window.addEventListener('pagehide', handlePageHide)
 
     return () => {
       window.clearInterval(intervalId)
+      activityEvents.forEach((ev) => window.removeEventListener(ev, onUserActivity))
       document.removeEventListener('visibilitychange', handleVisibility)
-      window.removeEventListener('pagehide', handlePageHide)
     }
   }, [session?.user?.id])
 

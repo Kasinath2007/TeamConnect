@@ -934,11 +934,11 @@ export default function AdminControlPanel() {
         if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl)
         setLogoPreviewFile(null)
         setLogoPreviewUrl(null)
-        setSuccess('Website logo and display size updated across TeamConnect.')
+        setSuccess('Website logo and display size updated across Team Connect.')
       } else {
         const updated = await updateWebsiteBrandingSize(user.id, logoSizeInput, branding)
         setBranding(updated)
-        setSuccess('Logo display size updated across TeamConnect.')
+        setSuccess('Logo display size updated across Team Connect.')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update website branding.')
@@ -1011,7 +1011,7 @@ export default function AdminControlPanel() {
         setBranding(cleared)
         setLogoPreviewFile(null)
         setLogoPreviewUrl(null)
-        setSuccess('Removed TeamConnect website logo.')
+        setSuccess('Removed Team Connect website logo.')
       }
 
       setDeleteTarget(null)
@@ -1174,11 +1174,11 @@ export default function AdminControlPanel() {
         return {
           title: 'Remove Login Page Display Photo',
           label: 'Login Page Appearance Banner',
-          desc: 'This removes the custom image displayed on the TeamConnect sign-in page.',
+          desc: 'This removes the custom image displayed on the Team Connect sign-in page.',
         }
       case 'branding_logo':
         return {
-          title: 'Remove TeamConnect Logo',
+          title: 'Remove Team Connect Logo',
           label: 'Website Branding Logo',
           desc: 'This removes the custom logo from the navigation bar, sidebar, login page, and headers, reverting to the default TC mark.',
         }
@@ -1388,6 +1388,7 @@ export default function AdminControlPanel() {
                                   {statusLabelMap[member.approval_status]}
                                 </Badge>
                                 <PresenceBadge
+                                  userId={member.id}
                                   isOnline={member.is_online}
                                   lastSeenAt={member.last_seen_at}
                                   compact
@@ -2011,7 +2012,7 @@ export default function AdminControlPanel() {
                 <div>
                   <h2 className="text-lg font-semibold text-white">Website Branding</h2>
                   <p className="text-sm text-slate-200 mt-1">
-                    Upload, replace, resize, or remove the TeamConnect logo displayed on the login page, sidebar, navigation bar, and headers.
+                    Upload, replace, resize, or remove the Team Connect logo displayed on the login page, sidebar, navigation bar, and headers.
                   </p>
                 </div>
 
@@ -2046,7 +2047,7 @@ export default function AdminControlPanel() {
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
                   className="sr-only"
-                  aria-label="Upload TeamConnect logo image"
+                  aria-label="Upload Team Connect logo image"
                   disabled={savingBranding}
                   onChange={handleSelectBrandingLogo}
                 />
@@ -2140,7 +2141,7 @@ export default function AdminControlPanel() {
                 <div>
                   <h2 className="text-lg font-semibold text-white">Login Page Appearance</h2>
                   <p className="text-sm text-slate-200 mt-1">
-                    Upload or replace the display photo shown on the TeamConnect sign-in page. Stored in the dedicated public assets bucket, separate from member profile photos.
+                    Upload or replace the display photo shown on the Team Connect sign-in page. Stored in the dedicated public assets bucket, separate from member profile photos.
                   </p>
                 </div>
 
@@ -3132,7 +3133,7 @@ export default function AdminControlPanel() {
             : cropTask?.kind === 'team_photo'
               ? 'Crop & Rotate Team Photo'
               : cropTask?.kind === 'branding_logo'
-                ? 'Crop & Rotate TeamConnect Logo'
+                ? 'Crop & Rotate Team Connect Logo'
                 : 'Crop & Rotate Login Display Photo'
         }
         shape={cropTask?.kind === 'member_avatar' ? 'round' : 'rect'}

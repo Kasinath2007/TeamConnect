@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Lock, RefreshCw, ShieldAlert } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ExternalLink, Lock, RefreshCw, ShieldAlert } from 'lucide-react'
 import { Badge, Button, Card, EmptyState, Skeleton, ToastBanner } from '../ui'
 import { adminFetchPrivateMessages, fetchMemberDirectory } from '../../services/teamconnect'
 import type { MemberDirectoryItem, PrivateMessageAuditItem } from '../../types/database'
@@ -38,15 +39,24 @@ export default function PrivateMessagesAuditSection() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-amber-300/35 bg-amber-500/15 px-4 py-3 flex items-start gap-3 text-xs text-amber-100">
-        <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-        <div>
-          <p className="font-semibold text-white">Authorized Administrator Private Message Audit</p>
-          <p className="mt-0.5 text-amber-100/90">
-            Private one-to-one messages are protected by strict participant-only Row Level Security.
-            Every administrative audit query is logged in Activity History for accountability.
-          </p>
+      <div className="rounded-2xl border border-amber-300/35 bg-amber-500/15 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-100">
+        <div className="flex items-start gap-3">
+          <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-white">Authorized Administrator Private Message Audit</p>
+            <p className="mt-0.5 text-amber-100/90">
+              Private one-to-one messages are protected by strict participant-only Row Level Security.
+              Every administrative audit query is logged in Activity History for accountability.
+            </p>
+          </div>
         </div>
+        <Link
+          to="/admin/private-audit"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-300/50 text-white font-medium text-xs shrink-0 self-start sm:self-auto transition-colors"
+        >
+          <span>Open Full Audit Page</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </Link>
       </div>
 
       {error && <ToastBanner variant="error" message={error} onDismiss={() => setError(null)} />}

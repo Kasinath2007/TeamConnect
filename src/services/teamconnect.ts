@@ -24,6 +24,7 @@ import type {
   MemberDirectoryItem,
   NotificationPreferences,
   OrganizationalRole,
+  PrivateConversationSummary,
   PrivateDetails,
   PrivateMessage,
   PrivateMessageAuditItem,
@@ -2329,16 +2330,17 @@ function buildScheduledRemindersForEvent(
     { type: 'night_before', date: nightBefore },
   ]
 
-  return candidates
-    .filter((c) => c.date.getTime() > nowMs)
-    .map((c) => ({
+  return candidates.map((c) => {
+    const scheduledDate = c.date.getTime() <= nowMs ? new Date(nowMs) : c.date
+    return {
       event_id: eventId,
       reminder_type: c.type,
-      scheduled_for: c.date.toISOString(),
+      scheduled_for: scheduledDate.toISOString(),
       status: 'scheduled' as const,
       delivery_channel: 'in_app' as const,
       prepared_message: preparedMessage,
-    }))
+    }
+  })
 }
 
 export async function fetchEventsWithReminders(): Promise<EventWithReminders[]> {
@@ -2420,6 +2422,7 @@ export async function createEventWithReminders(
       await supabase
         .from('event_reminders')
         .upsert(reminders, { onConflict: 'event_id,reminder_type' })
+      void triggerEventAutomation().catch(() => {})
     }
   }
 
@@ -2490,6 +2493,7 @@ export async function updateEventWithReminders(
       await supabase
         .from('event_reminders')
         .upsert(reminders, { onConflict: 'event_id,reminder_type', ignoreDuplicates: true })
+      void triggerEventAutomation().catch(() => {})
     }
   }
 
@@ -2662,9 +2666,42 @@ export async function adminFetchPrivateMessages(options?: {
   const { data, error } = await supabase.rpc('admin_fetch_private_messages', {
     p_member_id: options?.memberId?.trim() || null,
     p_other_member_id: options?.otherMemberId?.trim() || null,
-    p_limit: options?.limit ?? 200,
+    p_limit: options?.limit ?? 300,
   })
 
   if (error) throw new Error(error.message)
   return (data ?? []) as PrivateMessageAuditItem[]
+}
+
+export async function adminFetchPrivateConversationsSummary(): Promise<PrivateConversationSummary[]> {
+  const { data, error } = await supabase.rpc('admin_get_private_conversations_summary')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PrivateConversationSummary[]
+}
+
+export async function adminDispatchEventReminder(
+  reminderId: string,
+  force = false,
+): Promise<{
+  success: boolean
+  reminder_id: string
+  event_id: string
+  event_title: string
+  notifications_dispatched: number
+  sent_at: string
+}> {
+  const { data, error } = await supabase.rpc('admin_dispatch_event_reminder', {
+    p_reminder_id: reminderId,
+    p_force: force,
+  })
+
+  if (error) throw new Error(error.message)
+  return data as {
+    success: boolean
+    reminder_id: string
+    event_id: string
+    event_title: string
+    notifications_dispatched: number
+    sent_at: string
+  }
 }

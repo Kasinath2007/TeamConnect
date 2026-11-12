@@ -746,6 +746,34 @@ html[data-theme='dark'] body {
   color: #f3f4f6;
 }
 
+.tc-notif-dropdown {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(226, 232, 240, 0.95);
+  box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.22);
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .tc-notif-dropdown {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+  }
+}
+
+html[data-theme='dark'] .tc-notif-dropdown {
+  background: rgba(14, 18, 36, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 28px 70px -16px rgba(0, 0, 0, 0.88) !important;
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  html[data-theme='dark'] .tc-notif-dropdown {
+    background: rgba(14, 18, 36, 0.92) !important;
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+  }
+}
+
 html[data-theme='dark'] .liquid-orb {
   opacity: 0.22 !important;
   filter: saturate(0.45) !important;
