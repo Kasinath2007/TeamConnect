@@ -31,6 +31,8 @@ function getEnvKey(primary: string, jsonMapKey: string): string {
 
 const MEMBER_ID_PATTERN = /^TC[0-9]{3}$/
 const ALLOWED_STATUSES = new Set(['pending', 'approved', 'rejected', 'suspended'])
+const GITHUB_URL_PATTERN = /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/?([?#].*)?$/i
+const LINKEDIN_URL_PATTERN = /^https?:\/\/([a-z]{2,3}\.)?linkedin\.com\/(in|pub|company)\/[A-Za-z0-9_%.-]+\/?([?#].*)?$/i
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
@@ -124,6 +126,8 @@ Deno.serve(async (req: Request) => {
       const bio = typeof body.bio === 'string' ? body.bio.trim() : ''
       const responsibilities =
         typeof body.responsibilities === 'string' ? body.responsibilities.trim() : ''
+      const githubUrl = typeof body.githubUrl === 'string' ? body.githubUrl.trim() : ''
+      const linkedinUrl = typeof body.linkedinUrl === 'string' ? body.linkedinUrl.trim() : ''
       const approvalStatus = 'approved'
 
       const skills = Array.isArray(body.skills)
@@ -157,6 +161,12 @@ Deno.serve(async (req: Request) => {
       }
       if (fullName.length < 2) {
         return jsonResponse({ error: 'Full name must be at least 2 characters.' }, 400)
+      }
+      if (githubUrl && !GITHUB_URL_PATTERN.test(githubUrl)) {
+        return jsonResponse({ error: 'Invalid GitHub profile URL.' }, 400)
+      }
+      if (linkedinUrl && !LINKEDIN_URL_PATTERN.test(linkedinUrl)) {
+        return jsonResponse({ error: 'Invalid LinkedIn profile URL.' }, 400)
       }
       if (teamIds.length > 1) {
         return jsonResponse(
@@ -221,6 +231,8 @@ Deno.serve(async (req: Request) => {
         .update({
           display_name: displayName || null,
           responsibilities: responsibilities || null,
+          github_url: githubUrl || null,
+          linkedin_url: linkedinUrl || null,
           approval_status: approvalStatus,
           updated_at: new Date().toISOString(),
         })
@@ -283,6 +295,10 @@ Deno.serve(async (req: Request) => {
       const bio = typeof body.bio === 'string' ? body.bio.trim() : ''
       const responsibilities =
         typeof body.responsibilities === 'string' ? body.responsibilities.trim() : ''
+      const githubUrl =
+        typeof body.githubUrl === 'string' ? body.githubUrl.trim() : undefined
+      const linkedinUrl =
+        typeof body.linkedinUrl === 'string' ? body.linkedinUrl.trim() : undefined
 
       const skills = Array.isArray(body.skills)
         ? body.skills
@@ -308,6 +324,12 @@ Deno.serve(async (req: Request) => {
       }
       if (fullName.length < 2) {
         return jsonResponse({ error: 'Full name must be at least 2 characters.' }, 400)
+      }
+      if (githubUrl && !GITHUB_URL_PATTERN.test(githubUrl)) {
+        return jsonResponse({ error: 'Invalid GitHub profile URL.' }, 400)
+      }
+      if (linkedinUrl && !LINKEDIN_URL_PATTERN.test(linkedinUrl)) {
+        return jsonResponse({ error: 'Invalid LinkedIn profile URL.' }, 400)
       }
 
       const { data: conflict } = await adminClient
@@ -389,6 +411,12 @@ Deno.serve(async (req: Request) => {
       }
       if (skills !== undefined) {
         profileUpdate.skills = skills
+      }
+      if (githubUrl !== undefined) {
+        profileUpdate.github_url = githubUrl || null
+      }
+      if (linkedinUrl !== undefined) {
+        profileUpdate.linkedin_url = linkedinUrl || null
       }
 
       const { error: profileErr } = await adminClient

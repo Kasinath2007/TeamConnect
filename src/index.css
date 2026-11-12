@@ -736,3 +736,106 @@
     transform: none !important;
   }
 }
+
+/* ============================================================================
+   Dark Mode Theme (Black / Charcoal / Dark Grey + High-Contrast Light Text)
+   Light mode remains the untouched default above.
+   ============================================================================ */
+html[data-theme='dark'] body {
+  background: radial-gradient(circle at 18% 10%, #15171c 0%, #0b0c10 52%, #050507 100%) !important;
+  color: #f3f4f6;
+}
+
+html[data-theme='dark'] .liquid-orb {
+  opacity: 0.22 !important;
+  filter: saturate(0.45) !important;
+}
+
+html[data-theme='dark'] .glass-nav,
+html[data-theme='dark'] .glass-sidebar,
+html[data-theme='dark'] .glass-navy {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 26, 32, 0.88) 0%,
+    rgba(14, 16, 20, 0.94) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 20px 48px -16px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+html[data-theme='dark'] .glass-surface,
+html[data-theme='dark'] .glass-surface-iridescent {
+  background: linear-gradient(
+    150deg,
+    rgba(28, 30, 38, 0.84) 0%,
+    rgba(17, 19, 24, 0.9) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 18px 44px -16px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+html[data-theme='dark'] .glass-subcard {
+  background: linear-gradient(
+    145deg,
+    rgba(38, 41, 50, 0.72) 0%,
+    rgba(24, 26, 33, 0.82) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.75) !important;
+}
+
+html[data-theme='dark'] .glass-subcard:hover {
+  background: linear-gradient(
+    145deg,
+    rgba(48, 52, 64, 0.85) 0%,
+    rgba(30, 33, 42, 0.92) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+html[data-theme='dark'] .tc-nav-indicator,
+html[data-theme='dark'] .glass-active-lens {
+  background: linear-gradient(
+    135deg,
+    rgba(63, 68, 84, 0.92) 0%,
+    rgba(39, 43, 54, 0.95) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.26) !important;
+  box-shadow:
+    0 8px 22px -6px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+html[data-theme='dark'] .input-field {
+  background: rgba(15, 17, 22, 0.88) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #f9fafb !important;
+}
+
+html[data-theme='dark'] .input-field:focus {
+  background: rgba(22, 25, 32, 0.96) !important;
+  border-color: rgba(148, 163, 184, 0.65) !important;
+}
+
+html[data-theme='dark'] select.input-field option {
+  background-color: #111318;
+  color: #f9fafb;
+}
+
+html[data-theme='dark'] .btn-secondary {
+  background: rgba(39, 42, 52, 0.85) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #f3f4f6 !important;
+}
+
+html[data-theme='dark'] .btn-secondary:hover:not(:disabled) {
+  background: rgba(55, 59, 72, 0.95) !important;
+}
+
+html[data-theme='dark'] .section-subtitle {
+  color: #cbd5e1;
+}

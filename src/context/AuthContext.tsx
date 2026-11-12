@@ -8,6 +8,7 @@ import {
   type SignInResult,
 } from './auth-context'
 import { parseUserRole, type UserRole } from '../types/auth'
+import { useTheme } from '../hooks/useTheme'
 import type { Profile } from '../types/database'
 
 interface AccountContextLookup {
@@ -119,6 +120,7 @@ async function callEdgeFunction<T>(
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { syncUserTheme } = useTheme()
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
@@ -132,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!nextSession || !nextUserId) {
       activeUserIdRef.current = null
+      syncUserTheme(null, null)
       setSession(null)
       setProfile(null)
       setAvatarUrl(null)
@@ -153,8 +156,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(result.profile)
     setAvatarUrl(result.avatarUrl)
     setRoleError(result.error)
+    syncUserTheme(nextUserId, result.profile?.theme_preference ?? null)
     setLoading(false)
-  }, [])
+  }, [syncUserTheme])
 
   const refreshProfile = useCallback(async () => {
     const userId = session?.user?.id
@@ -410,16 +414,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? error.message : null }
   }, [])
 
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId) return
+
+    const sendHeartbeat = (online: boolean) => {
+      void supabase.rpc('heartbeat_presence', { p_online: online })
+    }
+
+    sendHeartbeat(true)
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        sendHeartbeat(true)
+      }
+    }, 60_000)
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        sendHeartbeat(true)
+      }
+    }
+
+    const handlePageHide = () => {
+      sendHeartbeat(false)
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('pagehide', handlePageHide)
+
+    return () => {
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('pagehide', handlePageHide)
+    }
+  }, [session?.user?.id])
+
   const signOut = useCallback(async () => {
+    try {
+      await supabase.rpc('heartbeat_presence', { p_online: false })
+    } catch {
+      // Best-effort offline status before sign out
+    }
     await supabase.auth.signOut()
     activeUserIdRef.current = null
+    syncUserTheme(null, null)
     setSession(null)
     setProfile(null)
     setAvatarUrl(null)
     setRole(null)
     setRoleError(null)
     setLoading(false)
-  }, [])
+  }, [syncUserTheme])
 
   return (
     <AuthContext.Provider

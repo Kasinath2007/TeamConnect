@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Loader2,
+  Lock,
   MessageSquare,
   Send,
   Trash2,
@@ -12,6 +14,7 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  PresenceBadge,
   Skeleton,
   ToastBanner,
 } from '../ui'
@@ -19,10 +22,11 @@ import { useAuth } from '../../hooks/useAuth'
 import {
   deleteGroupMessage,
   fetchGroupMessages,
+  fetchMemberDirectory,
   sendGroupMessage,
   subscribeToGroupMessages,
 } from '../../services/teamconnect'
-import type { GroupMessageWithSender } from '../../types/database'
+import type { GroupMessageWithSender, MemberDirectoryItem } from '../../types/database'
 
 interface GroupChatPanelProps {
   compact?: boolean
@@ -30,6 +34,7 @@ interface GroupChatPanelProps {
 
 export default function GroupChatPanel({ compact = false }: GroupChatPanelProps) {
   const { user, role } = useAuth()
+  const navigate = useNavigate()
   const isAdmin = role === 'admin'
 
   const [messages, setMessages] = useState<GroupMessageWithSender[]>([])
@@ -41,8 +46,43 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
   const [error, setError] = useState<string | null>(null)
   const [messageToDelete, setMessageToDelete] = useState<GroupMessageWithSender | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [directoryMembers, setDirectoryMembers] = useState<MemberDirectoryItem[]>([])
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    let active = true
+    fetchMemberDirectory({ includeAllStatuses: false })
+      .then((list) => {
+        if (active) setDirectoryMembers(list)
+      })
+      .catch(() => {
+        // Ignore directory preload errors in group chat composer
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const mentionMatch = useMemo(() => {
+    const match = draft.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/)
+    return match ? match[1].toLowerCase() : null
+  }, [draft])
+
+  const mentionSuggestions = useMemo(() => {
+    if (mentionMatch === null) return []
+    return directoryMembers
+      .filter((m) => {
+        if (m.id === user?.id) return false
+        if (!mentionMatch) return true
+        return (
+          m.member_id.toLowerCase().includes(mentionMatch) ||
+          m.full_name.toLowerCase().includes(mentionMatch) ||
+          (m.display_name ?? '').toLowerCase().includes(mentionMatch)
+        )
+      })
+      .slice(0, 6)
+  }, [directoryMembers, mentionMatch, user?.id])
 
   const loadInitialMessages = useCallback(async () => {
     try {
@@ -285,8 +325,48 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
       {/* Floating Glass Pill Composer */}
       <form
         onSubmit={handleSend}
-        className="p-3.5 sm:p-4 border-t border-white/15 bg-white/[0.06] space-y-2"
+        className="relative p-3.5 sm:p-4 border-t border-white/15 bg-white/[0.06] space-y-2"
       >
+        {mentionSuggestions.length > 0 && (
+          <div className="absolute left-3.5 right-3.5 bottom-full mb-2 rounded-2xl border border-white/25 bg-[#0b1730]/95 backdrop-blur-xl shadow-2xl overflow-hidden z-20">
+            <div className="px-3.5 py-2 border-b border-white/15 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-sky-200">
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="w-3 h-3" />
+                Open Private 1-on-1 Chat
+              </span>
+              <span className="text-slate-300 font-normal normal-case">Click a member</span>
+            </div>
+            <div className="max-h-56 overflow-y-auto divide-y divide-white/10">
+              {mentionSuggestions.map((member) => (
+                <button
+                  key={member.id}
+                  type="button"
+                  onClick={() => {
+                    setDraft('')
+                    navigate(`/chat?tab=dm&dm=${encodeURIComponent(member.id)}`)
+                  }}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-white/10 transition-colors text-left"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar src={member.avatar_url ?? undefined} name={member.full_name} size="sm" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">
+                        {member.full_name}
+                      </p>
+                      <p className="text-xs text-sky-200 font-mono">@{member.member_id}</p>
+                    </div>
+                  </div>
+                  <PresenceBadge
+                    isOnline={member.is_online}
+                    lastSeenAt={member.last_seen_at}
+                    compact
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center gap-2 rounded-full p-1.5 bg-white/12 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]">
           <input
             type="text"
@@ -294,7 +374,7 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
             onChange={(e) => setDraft(e.target.value)}
             maxLength={1000}
             aria-label="Write a message to All Members Group"
-            placeholder="Write a message to All Members Group..."
+            placeholder="Write a message or type @MemberID for private chat..."
             className="flex-1 bg-transparent px-3.5 py-2 text-sm text-white placeholder-slate-300 focus:outline-none"
             disabled={sending}
           />

@@ -5,9 +5,12 @@ import {
   Briefcase,
   Building2,
   Calendar,
+  ExternalLink,
   FolderKanban,
+  Github,
   IdCard,
   KeyRound,
+  Linkedin,
   Lock,
   MapPin,
   Phone,
@@ -15,7 +18,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from 'lucide-react'
-import { Avatar, Badge, Button, Card, PageLoadingSkeleton, ToastBanner } from '../components/ui'
+import { Avatar, Badge, Button, Card, PageLoadingSkeleton, PresenceBadge, ToastBanner } from '../components/ui'
 import ResetMemberPasswordModal from '../components/admin/ResetMemberPasswordModal'
 import { useAuth } from '../hooks/useAuth'
 import {
@@ -190,6 +193,7 @@ export default function MemberDetail() {
                     </span>
                   </Badge>
                 )}
+                <PresenceBadge isOnline={profile.is_online} lastSeenAt={profile.last_seen_at} />
               </div>
               <div className="flex flex-wrap items-center gap-4 text-sm text-slate-200">
                 <span className="inline-flex items-center gap-1.5">
@@ -271,6 +275,41 @@ export default function MemberDetail() {
                 <p className="text-sm text-slate-100 leading-relaxed">
                   {profile.responsibilities || 'No individual responsibilities specified yet.'}
                 </p>
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-cyan-200 mb-2">
+                  Developer &amp; Social Profiles
+                </h3>
+                <div className="flex flex-wrap gap-2.5">
+                  {profile.github_url ? (
+                    <a
+                      href={profile.github_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors"
+                    >
+                      <Github className="w-3.5 h-3.5 text-cyan-200" />
+                      GitHub Profile
+                      <ExternalLink className="w-3 h-3 text-slate-300" />
+                    </a>
+                  ) : (
+                    <span className="text-xs text-slate-300">GitHub not linked</span>
+                  )}
+                  {profile.linkedin_url ? (
+                    <a
+                      href={profile.linkedin_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-medium text-white transition-colors"
+                    >
+                      <Linkedin className="w-3.5 h-3.5 text-cyan-200" />
+                      LinkedIn Profile
+                      <ExternalLink className="w-3 h-3 text-slate-300" />
+                    </a>
+                  ) : (
+                    <span className="text-xs text-slate-300">LinkedIn not linked</span>
+                  )}
+                </div>
               </div>
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-cyan-200 mb-2">

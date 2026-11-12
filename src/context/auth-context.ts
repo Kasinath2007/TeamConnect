@@ -18,6 +18,8 @@ export interface MemberSignupPayload {
   skills: string[]
   bio: string
   teamId?: string
+  githubUrl: string
+  linkedinUrl: string
 }
 
 export interface MemberSignupResult {

@@ -7,7 +7,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { Avatar, Badge, Button, Card, EmptyState, PageLoadingSkeleton, ToastBanner } from '../components/ui'
+import { Avatar, Badge, Button, Card, EmptyState, PageLoadingSkeleton, PresenceBadge, ToastBanner } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import {
   fetchMemberDirectory,
@@ -256,9 +256,16 @@ export default function Members() {
                         </p>
                       </div>
                     </div>
-                    <Badge variant={statusBadgeVariant[member.approval_status]}>
-                      {member.approval_status}
-                    </Badge>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <Badge variant={statusBadgeVariant[member.approval_status]}>
+                        {member.approval_status}
+                      </Badge>
+                      <PresenceBadge
+                        isOnline={member.is_online}
+                        lastSeenAt={member.last_seen_at}
+                        compact
+                      />
+                    </div>
                   </div>
 
                   <div className="mt-4 space-y-2 text-sm">

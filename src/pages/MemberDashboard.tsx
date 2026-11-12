@@ -26,11 +26,13 @@ import {
   ImageCropModal,
   Modal,
   PageLoadingSkeleton,
+  PresenceBadge,
   StatsCard,
   ToastBanner,
 } from '../components/ui'
 import GroupChatPanel from '../components/chat/GroupChatPanel'
 import { useAuth } from '../hooks/useAuth'
+import { isValidGitHubUrl, isValidLinkedInUrl } from '../utils/validation'
 import {
   fetchDashboardData,
   fetchMemberDetail,
@@ -38,6 +40,7 @@ import {
   fetchTeamDetail,
   memberJoinTeam,
   removeMemberAvatar,
+  updateOwnSocialLinks,
   updatePermittedProfile,
   uploadMemberAvatar,
   upsertPrivateDetails,
@@ -58,6 +61,9 @@ export default function MemberDashboard() {
   const [primaryTeamDetail, setPrimaryTeamDetail] = useState<TeamDetailData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [socialGithub, setSocialGithub] = useState('')
+  const [socialLinkedin, setSocialLinkedin] = useState('')
+  const [savingSocial, setSavingSocial] = useState(false)
   const [success, setSuccess] = useState<string | null>(null)
 
   // Profile edit modal
@@ -287,6 +293,31 @@ export default function MemberDashboard() {
     setSuccess('Your password has been updated.')
   }
 
+  async function handleSaveMissingSocialLinks(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!user?.id) return
+    setError(null)
+    if (!isValidGitHubUrl(socialGithub)) {
+      setError('Please enter a valid GitHub profile URL (e.g., https://github.com/username).')
+      return
+    }
+    if (!isValidLinkedInUrl(socialLinkedin)) {
+      setError('Please enter a valid LinkedIn profile URL (e.g., https://www.linkedin.com/in/username).')
+      return
+    }
+    try {
+      setSavingSocial(true)
+      await updateOwnSocialLinks(user.id, socialGithub, socialLinkedin)
+      await refreshProfile()
+      await loadData()
+      setSuccess('GitHub and LinkedIn profile links saved.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save social profile links.')
+    } finally {
+      setSavingSocial(false)
+    }
+  }
+
   async function handleLogout() {
     await signOut()
     navigate('/login', { replace: true })
@@ -322,6 +353,7 @@ export default function MemberDashboard() {
               </span>
             </Badge>
             {profile?.member_id && <Badge variant="info">{profile.member_id}</Badge>}
+            <PresenceBadge isOnline={profile?.is_online} lastSeenAt={profile?.last_seen_at} />
           </div>
           <p className="section-subtitle mt-1">
             Welcome back, {displayName}. Manage your personal profile, view your team and projects, and chat with your colleagues.
@@ -362,6 +394,44 @@ export default function MemberDashboard() {
 
       {success && (
         <ToastBanner variant="success" message={success} onDismiss={() => setSuccess(null)} />
+      )}
+
+      {(!profile?.github_url || !profile?.linkedin_url) && (
+        <Card variant="iridescent">
+          <form onSubmit={handleSaveMissingSocialLinks} className="space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-white">
+                Complete Your Profile: GitHub &amp; LinkedIn Required
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-200 mt-1">
+                Please add your GitHub and LinkedIn profile URLs to complete your TeamConnect member profile.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="url"
+                required
+                value={socialGithub || profile?.github_url || ''}
+                onChange={(e) => setSocialGithub(e.target.value)}
+                placeholder="https://github.com/username"
+                className="input-field"
+              />
+              <input
+                type="url"
+                required
+                value={socialLinkedin || profile?.linkedin_url || ''}
+                onChange={(e) => setSocialLinkedin(e.target.value)}
+                placeholder="https://www.linkedin.com/in/username"
+                className="input-field"
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" disabled={savingSocial}>
+                {savingSocial ? 'Saving...' : 'Save Social Profiles'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {/* Dynamic Stats */}

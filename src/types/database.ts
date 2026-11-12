@@ -3,6 +3,15 @@ import type { UserRole } from './auth'
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'suspended'
 export type ProjectStatus = 'planned' | 'ongoing' | 'completed' | 'on_hold'
 
+export type ThemePreference = 'light' | 'dark'
+
+export interface NotificationPreferences {
+  group_messages: boolean
+  private_messages: boolean
+  event_reminders: boolean
+  sound?: boolean
+}
+
 export interface Profile {
   id: string
   member_id: string
@@ -17,6 +26,12 @@ export interface Profile {
   approval_status: ApprovalStatus
   must_change_password?: boolean
   password_reset_required_at?: string | null
+  theme_preference?: ThemePreference
+  github_url?: string | null
+  linkedin_url?: string | null
+  last_seen_at?: string | null
+  is_online?: boolean
+  notification_preferences?: NotificationPreferences
   created_at: string
   updated_at: string
 }
@@ -216,4 +231,85 @@ export interface ProjectSummary extends Project {
 
 export interface RoleSummary extends OrganizationalRole {
   memberCount: number
+}
+
+export type EventStatus = 'upcoming' | 'ongoing' | 'completed' | 'archived'
+export type EventReminderType = '7_days_before' | '2_days_before' | 'night_before' | 'manual_whatsapp'
+export type EventReminderStatus = 'scheduled' | 'sent' | 'failed' | 'cancelled'
+
+export interface EventRecord {
+  id: string
+  title: string
+  description: string
+  event_date: string
+  start_time: string
+  end_time: string
+  starts_at: string
+  ends_at: string
+  location: string
+  instructions: string
+  status: EventStatus
+  is_published: boolean
+  completed_at: string | null
+  retention_days: number
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface EventReminder {
+  id: string
+  event_id: string
+  reminder_type: EventReminderType
+  scheduled_for: string
+  status: EventReminderStatus
+  delivery_channel: 'in_app' | 'whatsapp_prepared' | 'whatsapp_api'
+  prepared_message: string
+  sent_at: string | null
+  error_message: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface EventWithReminders extends EventRecord {
+  reminders: EventReminder[]
+}
+
+export type InAppNotificationKind = 'event_reminder' | 'group_message' | 'private_message' | 'system'
+
+export interface InAppNotification {
+  id: string
+  user_id: string
+  kind: InAppNotificationKind
+  title: string
+  body: string
+  link_path: string | null
+  reference_id: string | null
+  is_read: boolean
+  read_at: string | null
+  created_at: string
+}
+
+export interface PrivateMessage {
+  id: string
+  sender_id: string
+  recipient_id: string
+  content: string
+  is_read: boolean
+  read_at: string | null
+  created_at: string
+}
+
+export interface PrivateMessageAuditItem {
+  id: string
+  sender_id: string
+  sender_member_id: string
+  sender_name: string
+  recipient_id: string
+  recipient_member_id: string
+  recipient_name: string
+  content: string
+  is_read: boolean
+  read_at: string | null
+  created_at: string
 }

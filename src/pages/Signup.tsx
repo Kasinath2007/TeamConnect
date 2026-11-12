@@ -21,6 +21,7 @@ import { fetchPublicAvailableTeams } from '../services/teamconnect'
 import { getDashboardPath } from '../types/auth'
 import type { PublicTeamOption } from '../types/database'
 import { Badge, BrandLogo, Button } from '../components/ui'
+import { isValidGitHubUrl, isValidLinkedInUrl } from '../utils/validation'
 
 const MEMBER_ID_REGEX = /^TC[0-9]{3}$/
 
@@ -35,6 +36,8 @@ export default function Signup() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [department, setDepartment] = useState('')
   const [jobTitle, setJobTitle] = useState('')
+  const [githubUrl, setGithubUrl] = useState('')
+  const [linkedinUrl, setLinkedinUrl] = useState('')
   const [skillsInput, setSkillsInput] = useState('')
   const [bio, setBio] = useState('')
   const [selectedTeamId, setSelectedTeamId] = useState<string>('')
@@ -116,6 +119,14 @@ export default function Signup() {
       setError('Department and job title are required.')
       return
     }
+    if (!isValidGitHubUrl(githubUrl)) {
+      setError('Please enter a valid GitHub profile URL (e.g., https://github.com/username).')
+      return
+    }
+    if (!isValidLinkedInUrl(linkedinUrl)) {
+      setError('Please enter a valid LinkedIn profile URL (e.g., https://www.linkedin.com/in/username).')
+      return
+    }
 
     if (selectedTeamId) {
       const chosen = teams.find((t) => t.id === selectedTeamId)
@@ -136,6 +147,8 @@ export default function Signup() {
       skills,
       bio: trimmedBio,
       teamId: selectedTeamId || undefined,
+      githubUrl: githubUrl.trim(),
+      linkedinUrl: linkedinUrl.trim(),
     })
     setSubmitting(false)
 
@@ -396,6 +409,40 @@ export default function Signup() {
                     disabled={submitting}
                   />
                 </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="githubUrl" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  GitHub Profile URL *
+                </label>
+                <input
+                  id="githubUrl"
+                  type="url"
+                  required
+                  value={githubUrl}
+                  onChange={(e) => setGithubUrl(e.target.value)}
+                  placeholder="https://github.com/username"
+                  className="input-field"
+                  disabled={submitting}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="linkedinUrl" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  LinkedIn Profile URL *
+                </label>
+                <input
+                  id="linkedinUrl"
+                  type="url"
+                  required
+                  value={linkedinUrl}
+                  onChange={(e) => setLinkedinUrl(e.target.value)}
+                  placeholder="https://www.linkedin.com/in/username"
+                  className="input-field"
+                  disabled={submitting}
+                />
               </div>
             </div>
 

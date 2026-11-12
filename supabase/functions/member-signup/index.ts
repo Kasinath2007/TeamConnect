@@ -39,6 +39,8 @@ function normalizeMemberId(raw: unknown): string {
 
 const MEMBER_ID_PATTERN = /^TC[0-9]{3}$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const GITHUB_URL_PATTERN = /^https?:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/?([?#].*)?$/i
+const LINKEDIN_URL_PATTERN = /^https?:\/\/([a-z]{2,3}\.)?linkedin\.com\/(in|pub|company)\/[A-Za-z0-9_%.-]+\/?([?#].*)?$/i
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -60,6 +62,8 @@ Deno.serve(async (req: Request) => {
       skills?: unknown
       bio?: unknown
       teamId?: unknown
+      githubUrl?: unknown
+      linkedinUrl?: unknown
     }
 
     const memberId = normalizeMemberId(body.memberId)
@@ -70,6 +74,8 @@ Deno.serve(async (req: Request) => {
     const jobTitle = typeof body.jobTitle === 'string' ? body.jobTitle.trim() : ''
     const bio = typeof body.bio === 'string' ? body.bio.trim() : ''
     const teamId = typeof body.teamId === 'string' ? body.teamId.trim() : ''
+    const githubUrl = typeof body.githubUrl === 'string' ? body.githubUrl.trim() : ''
+    const linkedinUrl = typeof body.linkedinUrl === 'string' ? body.linkedinUrl.trim() : ''
     const skills = Array.isArray(body.skills)
       ? body.skills
           .filter((item): item is string => typeof item === 'string')
@@ -101,6 +107,18 @@ Deno.serve(async (req: Request) => {
     }
     if (!department || !jobTitle) {
       return jsonResponse({ error: 'Department and job title are required.' }, 400)
+    }
+    if (!GITHUB_URL_PATTERN.test(githubUrl)) {
+      return jsonResponse(
+        { error: 'Please provide a valid GitHub profile URL (for example, https://github.com/username).' },
+        400,
+      )
+    }
+    if (!LINKEDIN_URL_PATTERN.test(linkedinUrl)) {
+      return jsonResponse(
+        { error: 'Please provide a valid LinkedIn profile URL (for example, https://www.linkedin.com/in/username).' },
+        400,
+      )
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
@@ -198,6 +216,14 @@ Deno.serve(async (req: Request) => {
     if (!createdUser || (createdUser.identities && createdUser.identities.length === 0)) {
       return jsonResponse({ error: 'An account with this email address already exists.' }, 409)
     }
+
+    await adminClient
+      .from('profiles')
+      .update({
+        github_url: githubUrl,
+        linkedin_url: linkedinUrl,
+      })
+      .eq('id', createdUser.id)
 
     let teamJoined = false
     let teamError: string | null = null

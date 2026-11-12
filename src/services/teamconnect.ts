@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { buildWhatsAppReminderMessage } from '../utils/validation'
 import type { UserRole } from '../types/auth'
 import type {
   ActivityLog,
@@ -7,17 +8,25 @@ import type {
   ApprovalStatus,
   AuditCleanupJob,
   AuditCleanupJobName,
+  EventRecord,
+  EventReminder,
+  EventReminderType,
+  EventWithReminders,
   GroupMessage,
   GroupMessageWithSender,
   HistoryCategory,
   HistoryDeletionAudit,
   HistoryDeletionScope,
+  InAppNotification,
   LoginAppearanceSetting,
   LoginHistoryEntry,
   LoginHistoryRecord,
   MemberDirectoryItem,
+  NotificationPreferences,
   OrganizationalRole,
   PrivateDetails,
+  PrivateMessage,
+  PrivateMessageAuditItem,
   Profile,
   Project,
   ProjectStatus,
@@ -154,6 +163,8 @@ export async function adminCreateMember(
     skills: string[]
     bio: string
     responsibilities: string
+    githubUrl?: string
+    linkedinUrl?: string
     teamIds: string[]
     roleIds: string[]
     projectIds: string[]
@@ -178,6 +189,8 @@ export async function adminUpdateMember(
     skills: string[]
     bio: string
     responsibilities: string
+    githubUrl?: string
+    linkedinUrl?: string
     teamIds?: string[]
     roleIds?: string[]
     projectIds?: string[]
@@ -2263,4 +2276,395 @@ export async function fetchHistoryDeletionAudits(
     throw new Error(error.message)
   }
   return (data ?? []) as HistoryDeletionAudit[]
+}
+
+// ============================================================================
+// Social Links (GitHub & LinkedIn)
+// ============================================================================
+export async function updateOwnSocialLinks(
+  userId: string,
+  githubUrl: string,
+  linkedinUrl: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      github_url: githubUrl.trim(),
+      linkedin_url: linkedinUrl.trim(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', userId)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+}
+
+// ============================================================================
+// Events Management & Automated Reminders
+// ============================================================================
+function buildScheduledRemindersForEvent(
+  eventId: string,
+  startsAt: Date,
+  preparedMessage: string,
+): Array<{
+  event_id: string
+  reminder_type: EventReminderType
+  scheduled_for: string
+  status: 'scheduled'
+  delivery_channel: 'in_app'
+  prepared_message: string
+}> {
+  const nowMs = Date.now()
+  const sevenDaysBefore = new Date(startsAt.getTime() - 7 * 24 * 60 * 60 * 1000)
+  const twoDaysBefore = new Date(startsAt.getTime() - 2 * 24 * 60 * 60 * 1000)
+
+  const nightBefore = new Date(startsAt.getTime())
+  nightBefore.setDate(nightBefore.getDate() - 1)
+  nightBefore.setHours(20, 0, 0, 0)
+
+  const candidates: Array<{ type: EventReminderType; date: Date }> = [
+    { type: '7_days_before', date: sevenDaysBefore },
+    { type: '2_days_before', date: twoDaysBefore },
+    { type: 'night_before', date: nightBefore },
+  ]
+
+  return candidates
+    .filter((c) => c.date.getTime() > nowMs)
+    .map((c) => ({
+      event_id: eventId,
+      reminder_type: c.type,
+      scheduled_for: c.date.toISOString(),
+      status: 'scheduled' as const,
+      delivery_channel: 'in_app' as const,
+      prepared_message: preparedMessage,
+    }))
+}
+
+export async function fetchEventsWithReminders(): Promise<EventWithReminders[]> {
+  const [eventsRes, remindersRes] = await Promise.all([
+    supabase.from('events').select('*').order('starts_at', { ascending: true }),
+    supabase.from('event_reminders').select('*').order('scheduled_for', { ascending: true }),
+  ])
+
+  if (eventsRes.error) throw new Error(eventsRes.error.message)
+  if (remindersRes.error) throw new Error(remindersRes.error.message)
+
+  const reminderMap = new Map<string, EventReminder[]>()
+  for (const rem of (remindersRes.data ?? []) as EventReminder[]) {
+    const list = reminderMap.get(rem.event_id) ?? []
+    list.push(rem)
+    reminderMap.set(rem.event_id, list)
+  }
+
+  return ((eventsRes.data ?? []) as EventRecord[]).map((ev) => ({
+    ...ev,
+    reminders: reminderMap.get(ev.id) ?? [],
+  }))
+}
+
+export async function createEventWithReminders(
+  createdBy: string,
+  payload: {
+    title: string
+    description: string
+    event_date: string
+    start_time: string
+    end_time: string
+    starts_at: string
+    ends_at: string
+    location: string
+    instructions: string
+    is_published: boolean
+    retention_days?: number
+  },
+): Promise<EventRecord> {
+  const nowMs = Date.now()
+  const startsMs = new Date(payload.starts_at).getTime()
+  const endsMs = new Date(payload.ends_at).getTime()
+  const initialStatus =
+    nowMs >= endsMs ? 'completed' : nowMs >= startsMs ? 'ongoing' : 'upcoming'
+
+  const { data, error } = await supabase
+    .from('events')
+    .insert({
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      event_date: payload.event_date,
+      start_time: payload.start_time,
+      end_time: payload.end_time,
+      starts_at: payload.starts_at,
+      ends_at: payload.ends_at,
+      location: payload.location.trim(),
+      instructions: payload.instructions.trim(),
+      is_published: payload.is_published,
+      status: initialStatus,
+      completed_at: initialStatus === 'completed' ? new Date().toISOString() : null,
+      retention_days: payload.retention_days ?? 90,
+      created_by: createdBy,
+    })
+    .select('*')
+    .single()
+
+  if (error) throw new Error(error.message)
+
+  const event = data as EventRecord
+  if (initialStatus === 'upcoming') {
+    const preparedMessage = buildWhatsAppReminderMessage(event)
+    const reminders = buildScheduledRemindersForEvent(
+      event.id,
+      new Date(payload.starts_at),
+      preparedMessage,
+    )
+    if (reminders.length > 0) {
+      await supabase
+        .from('event_reminders')
+        .upsert(reminders, { onConflict: 'event_id,reminder_type' })
+    }
+  }
+
+  return event
+}
+
+export async function updateEventWithReminders(
+  eventId: string,
+  payload: {
+    title: string
+    description: string
+    event_date: string
+    start_time: string
+    end_time: string
+    starts_at: string
+    ends_at: string
+    location: string
+    instructions: string
+    is_published: boolean
+    retention_days?: number
+  },
+): Promise<EventRecord> {
+  const nowMs = Date.now()
+  const startsMs = new Date(payload.starts_at).getTime()
+  const endsMs = new Date(payload.ends_at).getTime()
+  const nextStatus =
+    nowMs >= endsMs ? 'completed' : nowMs >= startsMs ? 'ongoing' : 'upcoming'
+
+  const { data, error } = await supabase
+    .from('events')
+    .update({
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      event_date: payload.event_date,
+      start_time: payload.start_time,
+      end_time: payload.end_time,
+      starts_at: payload.starts_at,
+      ends_at: payload.ends_at,
+      location: payload.location.trim(),
+      instructions: payload.instructions.trim(),
+      is_published: payload.is_published,
+      status: nextStatus,
+      completed_at: nextStatus === 'completed' ? new Date().toISOString() : null,
+      retention_days: payload.retention_days ?? 90,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', eventId)
+    .select('*')
+    .single()
+
+  if (error) throw new Error(error.message)
+
+  const event = data as EventRecord
+  const preparedMessage = buildWhatsAppReminderMessage(event)
+  await supabase
+    .from('event_reminders')
+    .delete()
+    .eq('event_id', eventId)
+    .eq('status', 'scheduled')
+
+  if (nextStatus === 'upcoming') {
+    const reminders = buildScheduledRemindersForEvent(
+      event.id,
+      new Date(payload.starts_at),
+      preparedMessage,
+    )
+    if (reminders.length > 0) {
+      await supabase
+        .from('event_reminders')
+        .upsert(reminders, { onConflict: 'event_id,reminder_type', ignoreDuplicates: true })
+    }
+  }
+
+  return event
+}
+
+export async function deleteEvent(eventId: string): Promise<void> {
+  const { error } = await supabase.from('events').delete().eq('id', eventId)
+  if (error) throw new Error(error.message)
+}
+
+export async function markWhatsAppReminderPreparedSent(
+  eventId: string,
+  preparedMessage: string,
+): Promise<void> {
+  const nowIso = new Date().toISOString()
+  const { error } = await supabase.from('event_reminders').upsert(
+    {
+      event_id: eventId,
+      reminder_type: 'manual_whatsapp',
+      scheduled_for: nowIso,
+      status: 'sent',
+      delivery_channel: 'whatsapp_prepared',
+      prepared_message: preparedMessage,
+      sent_at: nowIso,
+      updated_at: nowIso,
+    },
+    { onConflict: 'event_id,reminder_type' },
+  )
+  if (error) throw new Error(error.message)
+}
+
+export async function triggerEventAutomation(): Promise<{
+  ongoingUpdated: number
+  completedUpdated: number
+  purgedCount: number
+  remindersSent: number
+  notificationsInserted: number
+}> {
+  return callAdminEdgeWithSession('process-event-reminders', { source: 'admin_ui' })
+}
+
+// ============================================================================
+// In-App Notifications & Preferences
+// ============================================================================
+export async function fetchInAppNotifications(
+  userId: string,
+  limit = 40,
+): Promise<InAppNotification[]> {
+  const { data, error } = await supabase
+    .from('in_app_notifications')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as InAppNotification[]
+}
+
+export async function markInAppNotificationRead(notificationId: string): Promise<void> {
+  const { error } = await supabase
+    .from('in_app_notifications')
+    .update({ is_read: true, read_at: new Date().toISOString() })
+    .eq('id', notificationId)
+  if (error) throw new Error(error.message)
+}
+
+export async function markAllInAppNotificationsRead(userId: string): Promise<void> {
+  const { error } = await supabase
+    .from('in_app_notifications')
+    .update({ is_read: true, read_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('is_read', false)
+  if (error) throw new Error(error.message)
+}
+
+export async function updateNotificationPreferences(
+  userId: string,
+  prefs: NotificationPreferences,
+): Promise<void> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      notification_preferences: prefs,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', userId)
+  if (error) throw new Error(error.message)
+}
+
+// ============================================================================
+// Private One-to-One Messaging & Audited Admin Access
+// ============================================================================
+export async function fetchPrivateConversation(
+  currentUserId: string,
+  peerUserId: string,
+): Promise<PrivateMessage[]> {
+  const { data, error } = await supabase
+    .from('private_messages')
+    .select('*')
+    .or(
+      `and(sender_id.eq.${currentUserId},recipient_id.eq.${peerUserId}),and(sender_id.eq.${peerUserId},recipient_id.eq.${currentUserId})`,
+    )
+    .order('created_at', { ascending: true })
+    .limit(200)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PrivateMessage[]
+}
+
+export async function fetchUserPrivateMessages(
+  currentUserId: string,
+): Promise<PrivateMessage[]> {
+  const { data, error } = await supabase
+    .from('private_messages')
+    .select('*')
+    .or(`sender_id.eq.${currentUserId},recipient_id.eq.${currentUserId}`)
+    .order('created_at', { ascending: false })
+    .limit(300)
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PrivateMessage[]
+}
+
+export async function sendPrivateMessage(
+  senderId: string,
+  recipientId: string,
+  content: string,
+): Promise<PrivateMessage> {
+  const trimmed = content.trim()
+  if (!trimmed) throw new Error('Message cannot be empty.')
+  if (senderId === recipientId) {
+    throw new Error('You cannot send a private message to yourself.')
+  }
+
+  const { data, error } = await supabase
+    .from('private_messages')
+    .insert({
+      sender_id: senderId,
+      recipient_id: recipientId,
+      content: trimmed,
+    })
+    .select('*')
+    .single()
+
+  if (error) throw new Error(error.message)
+  return data as PrivateMessage
+}
+
+export async function markPrivateConversationRead(
+  currentUserId: string,
+  peerUserId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('private_messages')
+    .update({ is_read: true, read_at: new Date().toISOString() })
+    .eq('sender_id', peerUserId)
+    .eq('recipient_id', currentUserId)
+    .eq('is_read', false)
+
+  if (error) throw new Error(error.message)
+}
+
+export async function adminFetchPrivateMessages(options?: {
+  memberId?: string
+  otherMemberId?: string
+  limit?: number
+}): Promise<PrivateMessageAuditItem[]> {
+  const { data, error } = await supabase.rpc('admin_fetch_private_messages', {
+    p_member_id: options?.memberId?.trim() || null,
+    p_other_member_id: options?.otherMemberId?.trim() || null,
+    p_limit: options?.limit ?? 200,
+  })
+
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PrivateMessageAuditItem[]
 }

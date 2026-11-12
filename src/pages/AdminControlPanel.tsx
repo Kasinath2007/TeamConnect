@@ -13,6 +13,7 @@ import {
   History,
   Image as ImageIcon,
   KeyRound,
+  Lock,
   MessageSquare,
   Plus,
   RotateCcw,
@@ -40,14 +41,17 @@ import {
   LoginDisplayPhotoFrame,
   Modal,
   PageLoadingSkeleton,
+  PresenceBadge,
   ToastBanner,
 } from '../components/ui'
 import GroupChatPanel from '../components/chat/GroupChatPanel'
 import LoginHistorySection from '../components/admin/LoginHistorySection'
 import ActivityHistorySection from '../components/admin/ActivityHistorySection'
+import PrivateMessagesAuditSection from '../components/admin/PrivateMessagesAuditSection'
 import ResetMemberPasswordModal, {
   type PasswordResetTarget,
 } from '../components/admin/ResetMemberPasswordModal'
+import { isValidGitHubUrl, isValidLinkedInUrl } from '../utils/validation'
 import { useAuth } from '../hooks/useAuth'
 import { useBranding } from '../hooks/useBranding'
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator'
@@ -105,6 +109,7 @@ type ControlTab =
   | 'branding'
   | 'appearance'
   | 'moderation'
+  | 'private-audit'
   | 'login-history'
   | 'activity-history'
 
@@ -182,6 +187,8 @@ export default function AdminControlPanel() {
   const [mSkills, setMSkills] = useState('')
   const [mBio, setMBio] = useState('')
   const [mResponsibilities, setMResponsibilities] = useState('')
+  const [mGithubUrl, setMGithubUrl] = useState('')
+  const [mLinkedinUrl, setMLinkedinUrl] = useState('')
   const [mTeamIds, setMTeamIds] = useState<string[]>([])
   const [mRoleIds, setMRoleIds] = useState<string[]>([])
   const [mProjectIds, setMProjectIds] = useState<string[]>([])
@@ -355,6 +362,8 @@ export default function AdminControlPanel() {
     setMSkills('')
     setMBio('')
     setMResponsibilities('')
+    setMGithubUrl('')
+    setMLinkedinUrl('')
     setMTeamIds([])
     setMRoleIds([])
     setMProjectIds([])
@@ -373,6 +382,8 @@ export default function AdminControlPanel() {
     setMSkills((member.skills ?? []).join(', '))
     setMBio(member.bio ?? '')
     setMResponsibilities(member.responsibilities ?? '')
+    setMGithubUrl(member.github_url ?? '')
+    setMLinkedinUrl(member.linkedin_url ?? '')
     setMTeamIds(member.teams.map((t) => t.id))
     setMRoleIds(member.roles.map((r) => r.id))
     setMProjectIds((member.projects ?? []).map((p) => p.id))
@@ -389,6 +400,17 @@ export default function AdminControlPanel() {
     const isUnchangedLegacyId = editingMember && normalizedId === editingMember.member_id
     if (!isUnchangedLegacyId && !MEMBER_ID_REGEX.test(normalizedId)) {
       setError('Member ID must be TC followed by exactly three digits (for example, TC001).')
+      return
+    }
+
+    const normalizedGithub = mGithubUrl.trim()
+    const normalizedLinkedin = mLinkedinUrl.trim()
+    if (normalizedGithub && !isValidGitHubUrl(normalizedGithub)) {
+      setError('Please enter a valid GitHub profile URL (e.g., https://github.com/username).')
+      return
+    }
+    if (normalizedLinkedin && !isValidLinkedInUrl(normalizedLinkedin)) {
+      setError('Please enter a valid LinkedIn profile URL (e.g., https://www.linkedin.com/in/username).')
       return
     }
 
@@ -411,6 +433,8 @@ export default function AdminControlPanel() {
           skills,
           bio: mBio,
           responsibilities: mResponsibilities,
+          githubUrl: normalizedGithub || undefined,
+          linkedinUrl: normalizedLinkedin || undefined,
           teamIds: mTeamIds,
           roleIds: mRoleIds,
           projectIds: mProjectIds,
@@ -428,6 +452,8 @@ export default function AdminControlPanel() {
           skills,
           bio: mBio,
           responsibilities: mResponsibilities,
+          githubUrl: normalizedGithub || undefined,
+          linkedinUrl: normalizedLinkedin || undefined,
           teamIds: mTeamIds,
           roleIds: mRoleIds,
           projectIds: mProjectIds,
@@ -1033,6 +1059,7 @@ export default function AdminControlPanel() {
     { id: 'branding', label: 'Website Branding', icon: Sparkles },
     { id: 'appearance', label: 'Login Appearance', icon: ImageIcon },
     { id: 'moderation', label: 'Chat & Security', icon: MessageSquare },
+    { id: 'private-audit', label: 'Private Audit', icon: Lock },
   ]
 
   useEffect(() => {
@@ -1356,9 +1383,16 @@ export default function AdminControlPanel() {
                               </div>
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              <Badge variant={statusBadgeVariant[member.approval_status]}>
-                                {statusLabelMap[member.approval_status]}
-                              </Badge>
+                              <div className="flex flex-col gap-1">
+                                <Badge variant={statusBadgeVariant[member.approval_status]}>
+                                  {statusLabelMap[member.approval_status]}
+                                </Badge>
+                                <PresenceBadge
+                                  isOnline={member.is_online}
+                                  lastSeenAt={member.last_seen_at}
+                                  compact
+                                />
+                              </div>
                             </td>
                             <td className="py-3.5 px-4 text-xs text-slate-200">
                               <p className="font-medium text-white">{member.job_title || '—'}</p>
@@ -2284,7 +2318,10 @@ export default function AdminControlPanel() {
             </div>
           )}
 
-          {/* I. SEPARATE LOGIN HISTORY */}
+          {/* I. PRIVATE MESSAGES AUDIT */}
+          {activeTab === 'private-audit' && <PrivateMessagesAuditSection />}
+
+          {/* J. SEPARATE LOGIN HISTORY */}
           {activeTab === 'login-history' && <LoginHistorySection />}
 
           {/* J. SEPARATE ACTIVITY HISTORY */}
@@ -2491,6 +2528,29 @@ export default function AdminControlPanel() {
               onChange={(e) => setMBio(e.target.value)}
               className="input-field resize-none"
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-slate-100 mb-1">GitHub URL</label>
+              <input
+                type="url"
+                value={mGithubUrl}
+                onChange={(e) => setMGithubUrl(e.target.value)}
+                placeholder="https://github.com/username"
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-100 mb-1">LinkedIn URL</label>
+              <input
+                type="url"
+                value={mLinkedinUrl}
+                onChange={(e) => setMLinkedinUrl(e.target.value)}
+                placeholder="https://www.linkedin.com/in/username"
+                className="input-field"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
