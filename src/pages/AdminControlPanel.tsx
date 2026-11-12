@@ -37,6 +37,7 @@ import {
   Card,
   ConfirmDialog,
   ImageCropModal,
+  LoginDisplayPhotoFrame,
   Modal,
   PageLoadingSkeleton,
   ToastBanner,
@@ -2183,13 +2184,13 @@ export default function AdminControlPanel() {
                     titleClassName="font-bold text-sm text-white"
                   />
                   {(loginPreviewUrl || appearance.display_image_url) ? (
-                    <img
+                    <LoginDisplayPhotoFrame
                       src={loginPreviewUrl || appearance.display_image_url || ''}
                       alt="Login appearance preview"
-                      className="w-full h-44 object-cover rounded-xl border border-white/25"
+                      compact
                     />
                   ) : (
-                    <div className="w-full h-44 rounded-xl border border-dashed border-white/25 bg-white/[0.04] flex flex-col items-center justify-center text-slate-200 text-xs">
+                    <div className="w-full aspect-video rounded-xl border border-dashed border-white/25 bg-white/[0.04] flex flex-col items-center justify-center text-slate-200 text-xs">
                       <ImageIcon className="w-8 h-8 mb-2 opacity-75" />
                       No custom display photo configured
                     </div>
@@ -3076,12 +3077,11 @@ export default function AdminControlPanel() {
         }
         shape={cropTask?.kind === 'member_avatar' ? 'round' : 'rect'}
         aspect={
-          cropTask?.kind === 'team_photo'
+          cropTask?.kind === 'team_photo' || cropTask?.kind === 'login_photo'
             ? 16 / 9
-            : cropTask?.kind === 'login_photo'
-              ? 16 / 10
-              : 1
+            : 1
         }
+        fitMode={cropTask?.kind === 'login_photo' ? 'contain' : 'cover'}
         maxBytes={cropTask?.kind === 'member_avatar' ? 2 * 1024 * 1024 : 5 * 1024 * 1024}
         outputWidth={
           cropTask?.kind === 'member_avatar' || cropTask?.kind === 'branding_logo' ? 512 : 1080

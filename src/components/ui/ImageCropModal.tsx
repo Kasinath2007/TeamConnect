@@ -17,6 +17,8 @@ export interface ImageCropModalProps {
   title?: string
   shape?: 'round' | 'rect'
   aspect?: number
+  preserveOriginalAspect?: boolean
+  fitMode?: 'cover' | 'contain'
   maxBytes?: number
   outputWidth?: number
   onCancel: () => void
@@ -33,13 +35,14 @@ function drawTransformedImage(
   offsetX: number,
   offsetY: number,
   scaleFactor = 1,
+  fitMode: 'cover' | 'contain' = 'cover',
 ) {
   ctx.clearRect(0, 0, canvasWidth, canvasHeight)
 
-  const coverScale = Math.max(
-    canvasWidth / img.naturalWidth,
-    canvasHeight / img.naturalHeight,
-  )
+  const baseScale =
+    fitMode === 'contain'
+      ? Math.min(canvasWidth / img.naturalWidth, canvasHeight / img.naturalHeight)
+      : Math.max(canvasWidth / img.naturalWidth, canvasHeight / img.naturalHeight)
 
   ctx.save()
   ctx.translate(
@@ -47,7 +50,7 @@ function drawTransformedImage(
     canvasHeight / 2 + offsetY * scaleFactor,
   )
   ctx.rotate((totalDegrees * Math.PI) / 180)
-  ctx.scale(coverScale * zoom, coverScale * zoom)
+  ctx.scale(baseScale * zoom, baseScale * zoom)
   ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2)
   ctx.restore()
 }
@@ -58,16 +61,25 @@ export default function ImageCropModal({
   title = 'Edit & Crop Photo',
   shape = 'round',
   aspect = 1,
+  preserveOriginalAspect = false,
+  fitMode = 'cover',
   maxBytes = 2 * 1024 * 1024,
   outputWidth = shape === 'round' ? 512 : 1080,
   onCancel,
   onConfirm,
 }: ImageCropModalProps) {
-  const effectiveAspect = shape === 'round' ? 1 : aspect
-  const editorWidth = effectiveAspect >= 1 ? 320 : Math.round(280 * effectiveAspect)
-  const editorHeight = Math.round(editorWidth / effectiveAspect)
-
   const [imgElement, setImgElement] = useState<HTMLImageElement | null>(null)
+  const effectiveAspect =
+    shape === 'round'
+      ? 1
+      : preserveOriginalAspect && imgElement && imgElement.naturalHeight > 0
+        ? imgElement.naturalWidth / imgElement.naturalHeight
+        : aspect
+  const editorWidth =
+    effectiveAspect >= 1
+      ? 320
+      : Math.max(160, Math.round(280 * effectiveAspect))
+  const editorHeight = Math.max(120, Math.round(editorWidth / effectiveAspect))
   const [zoom, setZoom] = useState(1)
   const [baseRotation, setBaseRotation] = useState(0)
   const [fineAngle, setFineAngle] = useState(0)
@@ -129,6 +141,7 @@ export default function ImageCropModal({
           offset.x,
           offset.y,
           1,
+          fitMode,
         )
       }
     }
@@ -150,10 +163,11 @@ export default function ImageCropModal({
           offset.x,
           offset.y,
           scale,
+          fitMode,
         )
       }
     }
-  }, [imgElement, editorWidth, editorHeight, zoom, totalAngle, offset])
+  }, [imgElement, editorWidth, editorHeight, zoom, totalAngle, offset, fitMode])
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -238,6 +252,19 @@ export default function ImageCropModal({
       setSaving(true)
       setError(null)
 
+      // Preserve the original full image verbatim when unedited in contain mode
+      if (
+        fitMode === 'contain' &&
+        zoom === 1 &&
+        totalAngle === 0 &&
+        offset.x === 0 &&
+        offset.y === 0
+      ) {
+        const previewUrl = URL.createObjectURL(file)
+        onConfirm(file, previewUrl)
+        return
+      }
+
       const outW = outputWidth
       const outH = Math.round(outW / effectiveAspect)
       const outCanvas = document.createElement('canvas')
@@ -259,6 +286,7 @@ export default function ImageCropModal({
         offset.x,
         offset.y,
         scaleFactor,
+        fitMode,
       )
 
       const preferPng = file.type === 'image/png'

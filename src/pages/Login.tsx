@@ -19,7 +19,7 @@ import {
 import { useAuth } from '../hooks/useAuth'
 import { fetchLoginAppearance } from '../services/teamconnect'
 import { getDashboardPath } from '../types/auth'
-import { BrandLogo, Button, Modal } from '../components/ui'
+import { BrandLogo, Button, LoginDisplayPhotoFrame, Modal } from '../components/ui'
 
 type LoginTab = 'member' | 'admin'
 
@@ -189,13 +189,10 @@ export default function Login() {
           </p>
 
           {displayImageUrl && (
-            <div className="overflow-hidden rounded-3xl border border-white/30 shadow-[0_24px_52px_-16px_rgba(3,6,20,0.75)] bg-white/10 p-1.5 backdrop-blur-xl">
-              <img
-                src={displayImageUrl}
-                alt="TeamConnect workspace showcase"
-                className="w-full h-52 sm:h-60 lg:h-64 object-cover rounded-2xl"
-              />
-            </div>
+            <LoginDisplayPhotoFrame
+              src={displayImageUrl}
+              alt="TeamConnect workspace showcase"
+            />
           )}
         </div>
 
