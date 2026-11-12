@@ -8,6 +8,7 @@ import type {
   ApprovalStatus,
   AuditCleanupJob,
   AuditCleanupJobName,
+  ChatBackupSummary,
   EventRecord,
   EventReminder,
   EventReminderType,
@@ -36,6 +37,7 @@ import type {
   RoleSummary,
   Team,
   TeamSummary,
+  UserChatBackupExport,
   WebsiteBrandingSetting,
 } from '../types/database'
 
@@ -57,34 +59,75 @@ export function validateImageFile(file: File, maxBytes = 2 * 1024 * 1024): strin
   return null
 }
 
+// In-memory cache for resolved avatar signed URLs with 24-hour expiration tracking
+const avatarSignedUrlCache = new Map<string, { url: string; expiresAt: number }>()
+
 export async function resolveAvatarMap(
   rawValues: Array<string | null | undefined>,
 ): Promise<Map<string, string>> {
   const result = new Map<string, string>()
-  const storagePaths: string[] = []
+  const storagePathsToFetch: string[] = []
+  const now = Date.now()
 
   for (const raw of rawValues) {
     if (!raw) continue
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       result.set(raw, raw)
-    } else if (!storagePaths.includes(raw)) {
-      storagePaths.push(raw)
+      continue
+    }
+
+    // Check cache (refresh if within 5 minutes of expiring)
+    const cached = avatarSignedUrlCache.get(raw)
+    if (cached && cached.expiresAt > now + 300_000) {
+      result.set(raw, cached.url)
+      continue
+    }
+
+    if (!storagePathsToFetch.includes(raw)) {
+      storagePathsToFetch.push(raw)
     }
   }
 
-  if (storagePaths.length > 0) {
+  if (storagePathsToFetch.length > 0) {
     try {
+      // Create signed URLs valid for 24 hours (86,400 seconds)
       const { data } = await supabase.storage
         .from('member_avatars')
-        .createSignedUrls(storagePaths, 3600)
+        .createSignedUrls(storagePathsToFetch, 86400)
 
-      for (const item of data ?? []) {
-        if (item.path && item.signedUrl) {
-          result.set(item.path, item.signedUrl)
+      if (data && Array.isArray(data)) {
+        data.forEach((item, index) => {
+          const originalPath = storagePathsToFetch[index]
+          if (item?.signedUrl) {
+            if (originalPath) {
+              result.set(originalPath, item.signedUrl)
+              avatarSignedUrlCache.set(originalPath, {
+                url: item.signedUrl,
+                expiresAt: now + 86400 * 1000,
+              })
+            }
+            if (item.path) {
+              result.set(item.path, item.signedUrl)
+            }
+          }
+        })
+      }
+
+      // For any paths not resolved via member_avatars, fallback to public avatars bucket
+      for (const path of storagePathsToFetch) {
+        if (!result.has(path)) {
+          const { data: pubData } = supabase.storage.from('avatars').getPublicUrl(path)
+          if (pubData?.publicUrl) {
+            result.set(path, pubData.publicUrl)
+            avatarSignedUrlCache.set(path, {
+              url: pubData.publicUrl,
+              expiresAt: now + 86400 * 1000,
+            })
+          }
         }
       }
     } catch {
-      // Degrade cleanly to initials if signed URL lookup fails
+      // Degrade cleanly to initials if storage resolution fails
     }
   }
 
@@ -2704,4 +2747,81 @@ export async function adminDispatchEventReminder(
     notifications_dispatched: number
     sent_at: string
   }
+}
+
+export async function fetchAvailableChatBackups(): Promise<ChatBackupSummary[]> {
+  const { data, error } = await supabase.rpc('list_available_chat_backups')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as ChatBackupSummary[]
+}
+
+export async function fetchUserChatBackup(backupId: string): Promise<UserChatBackupExport> {
+  const { data, error } = await supabase.rpc('get_user_chat_backup', {
+    p_backup_id: backupId,
+  })
+  if (error) throw new Error(error.message)
+  return data as UserChatBackupExport
+}
+
+export async function restoreUserChatMessages(
+  backupId: string,
+  target: 'all' | 'group' | 'private' = 'all',
+): Promise<{
+  success: boolean
+  backup_date: string
+  group_messages_restored: number
+  private_messages_restored: number
+  total_restored: number
+}> {
+  const { data, error } = await supabase.rpc('restore_user_chat_messages', {
+    p_backup_id: backupId,
+    p_target: target,
+  })
+  if (error) throw new Error(error.message)
+  return data as {
+    success: boolean
+    backup_date: string
+    group_messages_restored: number
+    private_messages_restored: number
+    total_restored: number
+  }
+}
+
+export async function adminRunChatBackup(force = true): Promise<{
+  success: boolean
+  backup_id?: string
+  backup_date?: string
+  status?: string
+  total_group_messages?: number
+  total_private_messages?: number
+  skipped?: boolean
+  message?: string
+}> {
+  const { data, error } = await supabase.rpc('run_scheduled_chat_backup', {
+    p_force: force,
+  })
+  if (error) throw new Error(error.message)
+  return data as {
+    success: boolean
+    backup_id?: string
+    backup_date?: string
+    status?: string
+    total_group_messages?: number
+    total_private_messages?: number
+    skipped?: boolean
+    message?: string
+  }
+}
+
+export function triggerChatBackupDownload(backupData: UserChatBackupExport): void {
+  const jsonStr = JSON.stringify(backupData, null, 2)
+  const blob = new Blob([jsonStr], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `teamconnect-chat-backup-${backupData.backup_date}.json`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }

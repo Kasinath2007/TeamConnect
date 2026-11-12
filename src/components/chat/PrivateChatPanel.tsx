@@ -31,6 +31,7 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
   const { refreshUnreadPrivateCount } = useNotifications()
 
   const [members, setMembers] = useState<MemberDirectoryItem[]>([])
+  const [allDirectory, setAllDirectory] = useState<MemberDirectoryItem[]>([])
   const [allMessages, setAllMessages] = useState<PrivateMessage[]>([])
   const [selectedPeerId, setSelectedPeerId] = useState<string | null>(initialPeerId ?? null)
   const [conversation, setConversation] = useState<PrivateMessage[]>([])
@@ -56,6 +57,7 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
         fetchMemberDirectory({ includeAllStatuses: false }),
         fetchUserPrivateMessages(user.id),
       ])
+      setAllDirectory(dir)
       setMembers(dir.filter((m) => m.id !== user.id))
       setAllMessages(msgs)
     } catch (err) {
@@ -149,6 +151,31 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
       void supabase.removeChannel(channel)
     }
   }, [refreshUnreadPrivateCount, selectedPeerId, user?.id])
+
+  const memberProfileMap = useMemo(() => {
+    const map = new Map<string, MemberDirectoryItem>()
+    for (const m of allDirectory) {
+      map.set(m.id, m)
+    }
+    return map
+  }, [allDirectory])
+
+  useEffect(() => {
+    const profileChannel = supabase
+      .channel('tc-profiles-chat-sync')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'profiles' },
+        () => {
+          void loadDirectoryAndInbox()
+        },
+      )
+      .subscribe()
+
+    return () => {
+      void supabase.removeChannel(profileChannel)
+    }
+  }, [loadDirectoryAndInbox])
 
   const conversationSummaries = useMemo(() => {
     if (!user?.id) return new Map<string, { unread: number; lastMsg?: PrivateMessage }>()
@@ -348,27 +375,57 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
                 ) : (
                   conversation.map((msg) => {
                     const isSelf = msg.sender_id === user?.id
+                    const sender = memberProfileMap.get(msg.sender_id)
+                    const senderName =
+                      sender?.full_name?.trim() ||
+                      sender?.display_name?.trim() ||
+                      sender?.member_id ||
+                      (isSelf ? 'You' : selectedPeer.full_name || selectedPeer.member_id)
+                    const senderAvatar = isSelf
+                      ? (allDirectory.find((d) => d.id === user?.id)?.resolved_avatar_url ?? undefined)
+                      : (sender?.resolved_avatar_url ?? selectedPeer.resolved_avatar_url ?? undefined)
+                    const senderMemberId = sender?.member_id || (isSelf ? undefined : selectedPeer.member_id)
+
                     return (
                       <div
                         key={msg.id}
-                        className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}
+                        className={`flex items-start gap-2.5 ${isSelf ? 'flex-row-reverse' : 'flex-row'}`}
                       >
+                        <Avatar
+                          name={senderName}
+                          src={senderAvatar}
+                          size="sm"
+                        />
                         <div
-                          className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed border ${
-                            isSelf
-                              ? 'bg-gradient-to-br from-violet-600/80 to-indigo-600/80 border-white/25 text-white'
-                              : 'bg-white/10 border-white/20 text-slate-100'
+                          className={`max-w-[78%] flex flex-col ${
+                            isSelf ? 'items-end text-right' : 'items-start text-left'
                           }`}
                         >
-                          <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                          <div className="flex items-center gap-1.5 mb-1 px-1 text-[11px] text-slate-300">
+                            <span className="font-semibold text-white">{senderName}</span>
+                            {senderMemberId && (
+                              <span className="text-[10px] text-cyan-200 font-mono">
+                                @{senderMemberId}
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed border ${
+                              isSelf
+                                ? 'bg-gradient-to-br from-violet-600/80 to-indigo-600/80 border-white/25 text-white'
+                                : 'bg-white/10 border-white/20 text-slate-100'
+                            }`}
+                          >
+                            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                          </div>
+                          <span className="text-[10px] text-slate-400 mt-1 px-1">
+                            {new Date(msg.created_at).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                            {isSelf && msg.is_read ? ' • Read' : ''}
+                          </span>
                         </div>
-                        <span className="text-[10px] text-slate-400 mt-1 px-1">
-                          {new Date(msg.created_at).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                          {isSelf && msg.is_read ? ' • Read' : ''}
-                        </span>
                       </div>
                     )
                   })

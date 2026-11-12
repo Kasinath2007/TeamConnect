@@ -319,12 +319,12 @@ export default function AdminPrivateAudit() {
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="flex -space-x-2 shrink-0">
                           <Avatar
-                            src={p1?.avatar_url ?? undefined}
+                            src={p1?.resolved_avatar_url ?? undefined}
                             name={conv.participant_a_name}
                             size="sm"
                           />
                           <Avatar
-                            src={p2?.avatar_url ?? undefined}
+                            src={p2?.resolved_avatar_url ?? undefined}
                             name={conv.participant_b_name}
                             size="sm"
                           />
@@ -448,7 +448,7 @@ export default function AdminPrivateAudit() {
                         <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
                           <div className="flex items-center gap-2 min-w-0">
                             <Avatar
-                              src={senderProfile?.avatar_url ?? undefined}
+                              src={senderProfile?.resolved_avatar_url ?? undefined}
                               name={msg.sender_name}
                               size="sm"
                             />

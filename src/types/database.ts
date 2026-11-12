@@ -327,3 +327,52 @@ export interface PrivateConversationSummary {
   last_message_content: string
   last_message_at: string
 }
+
+export interface ChatBackupSummary {
+  id: string
+  backup_date: string
+  backup_type: 'daily' | 'manual'
+  status: 'pending' | 'completed' | 'failed'
+  total_group_messages: number
+  total_private_messages: number
+  created_at: string
+  completed_at: string | null
+  expires_at: string
+  retention_days: number
+}
+
+export interface UserChatBackupExport {
+  backup_id: string
+  backup_date: string
+  backup_type: string
+  generated_at: string
+  expires_at: string
+  user_id: string
+  is_admin_export: boolean
+  group_messages: Array<{
+    id: string
+    sender_id: string
+    sender_member_id: string
+    sender_name: string
+    channel: string
+    content: string
+    created_at: string
+    attachments: unknown[]
+  }>
+  private_messages: Array<{
+    id: string
+    sender_id: string
+    sender_member_id: string
+    sender_name: string
+    recipient_id: string
+    recipient_member_id: string
+    recipient_name: string
+    content: string
+    is_read: boolean
+    read_at: string | null
+    created_at: string
+    attachments: unknown[]
+  }>
+  total_group_messages: number
+  total_private_messages: number
+}

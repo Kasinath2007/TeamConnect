@@ -19,6 +19,7 @@ import {
   ToastBanner,
 } from '../ui'
 import { useAuth } from '../../hooks/useAuth'
+import { supabase } from '../../lib/supabase'
 import {
   deleteGroupMessage,
   fetchGroupMessages,
@@ -99,6 +100,26 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
 
   useEffect(() => {
     void loadInitialMessages()
+  }, [loadInitialMessages])
+
+  useEffect(() => {
+    const profileChannel = supabase
+      .channel('tc-profiles-group-sync')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'profiles' },
+        () => {
+          void fetchMemberDirectory({ includeAllStatuses: false }).then((list) => {
+            setDirectoryMembers(list)
+          })
+          void loadInitialMessages()
+        },
+      )
+      .subscribe()
+
+    return () => {
+      void supabase.removeChannel(profileChannel)
+    }
   }, [loadInitialMessages])
 
   useEffect(() => {

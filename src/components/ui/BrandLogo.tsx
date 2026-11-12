@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useBranding } from '../../hooks/useBranding'
 
 interface BrandLogoProps {
@@ -18,18 +19,20 @@ export default function BrandLogo({
   titleClassName,
 }: BrandLogoProps) {
   const { branding } = useBranding()
-  const activeUrl = logoUrlOverride !== undefined ? logoUrlOverride : branding.logo_url
+  const [imgError, setImgError] = useState(false)
+  const activeUrl = logoUrlOverride || branding.logo_url || '/images/team-connect-logo.jpg'
   const configuredSize = sizeOverride ?? branding.logo_size ?? 40
   const displayHeight = maxSize ? Math.min(configuredSize, maxSize) : configuredSize
 
   return (
     <div className="inline-flex items-center gap-2.5 shrink-0">
-      {activeUrl ? (
+      {activeUrl && !imgError ? (
         <img
           src={activeUrl}
           alt="Team Connect logo"
-          style={{ height: `${displayHeight}px`, maxWidth: `${Math.round(displayHeight * 2.5)}px` }}
-          className="object-contain rounded-xl shadow-[0_6px_18px_rgba(3,6,20,0.45)] bg-white/95 p-0.5 border border-white/60"
+          onError={() => setImgError(true)}
+          style={{ height: `${displayHeight}px`, width: `${displayHeight}px` }}
+          className="object-cover rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.25)] bg-white p-0.5 border border-white/60"
         />
       ) : (
         <div

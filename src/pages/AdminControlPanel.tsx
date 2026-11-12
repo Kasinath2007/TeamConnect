@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  Archive,
   Camera,
   Check,
   ChevronLeft,
@@ -44,6 +45,7 @@ import {
   ToastBanner,
 } from '../components/ui'
 import GroupChatPanel from '../components/chat/GroupChatPanel'
+import ChatBackupModal from '../components/chat/ChatBackupModal'
 import LoginHistorySection from '../components/admin/LoginHistorySection'
 import ActivityHistorySection from '../components/admin/ActivityHistorySection'
 import ResetMemberPasswordModal, {
@@ -264,6 +266,7 @@ export default function AdminControlPanel() {
   const [confirmAdminPassword, setConfirmAdminPassword] = useState('')
   const [showAdminPassword, setShowAdminPassword] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
+  const [chatBackupModalOpen, setChatBackupModalOpen] = useState(false)
 
   // Delete confirmation dialog state
   const [deleteTarget, setDeleteTarget] = useState<
@@ -2241,7 +2244,8 @@ export default function AdminControlPanel() {
               <div className="lg:col-span-2">
                 <GroupChatPanel />
               </div>
-              <Card className="h-fit space-y-4">
+              <div className="space-y-6">
+                <Card className="h-fit space-y-4">
                 <div className="flex items-center gap-2">
                   <KeyRound className="w-5 h-5 text-cyan-200" />
                   <h2 className="text-lg font-semibold text-white">Admin Password</h2>
@@ -2313,8 +2317,39 @@ export default function AdminControlPanel() {
                   </Button>
                 </form>
               </Card>
+
+              {/* Chat Backup Management Card */}
+              <Card className="h-fit space-y-4">
+                <div className="flex items-center gap-2">
+                  <Archive className="w-5 h-5 text-cyan-200" />
+                  <h2 className="text-lg font-semibold text-white">Chat Backups</h2>
+                </div>
+                <p className="text-xs text-slate-200">
+                  Automatic 24-hour backups with rolling 7-day retention for All Members Group and Private Messages.
+                </p>
+                <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-300 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span>Schedule:</span>
+                    <span className="text-white font-medium">Daily at 02:00 UTC</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Retention Policy:</span>
+                    <span className="text-emerald-300 font-medium">7 Days Rolling</span>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="aqua"
+                  className="w-full"
+                  icon={<Archive className="w-4 h-4" />}
+                  onClick={() => setChatBackupModalOpen(true)}
+                >
+                  Manage &amp; Restore Backups
+                </Button>
+              </Card>
             </div>
-          )}
+          </div>
+        )}
 
           {/* J. SEPARATE LOGIN HISTORY */}
           {activeTab === 'login-history' && <LoginHistorySection />}
@@ -3154,6 +3189,12 @@ export default function AdminControlPanel() {
           setError(null)
           setSuccess(msg)
         }}
+      />
+
+      {/* Admin Chat Backup Modal */}
+      <ChatBackupModal
+        isOpen={chatBackupModalOpen}
+        onClose={() => setChatBackupModalOpen(false)}
       />
     </div>
   )

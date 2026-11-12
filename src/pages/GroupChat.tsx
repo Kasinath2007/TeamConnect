@@ -1,12 +1,16 @@
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Lock, Users } from 'lucide-react'
+import { Archive, Lock, Users } from 'lucide-react'
 import GroupChatPanel from '../components/chat/GroupChatPanel'
 import PrivateChatPanel from '../components/chat/PrivateChatPanel'
+import ChatBackupModal from '../components/chat/ChatBackupModal'
+import { Button } from '../components/ui'
 import { useNotifications } from '../hooks/useNotifications'
 
 export default function GroupChat() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { unreadPrivateCount } = useNotifications()
+  const [backupModalOpen, setBackupModalOpen] = useState(false)
 
   const activeTab = searchParams.get('tab') === 'dm' || searchParams.has('dm') ? 'dm' : 'group'
   const dmPeerId = searchParams.get('dm')
@@ -35,36 +39,48 @@ export default function GroupChat() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl p-1 bg-white/10 border border-white/20 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => switchTab('group')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-              activeTab === 'group'
-                ? 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
-                : 'text-slate-300 hover:text-white'
-            }`}
+        <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-auto">
+          <div className="inline-flex rounded-xl p-1 bg-white/10 border border-white/20">
+            <button
+              type="button"
+              onClick={() => switchTab('group')}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'group'
+                  ? 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              All Members Group
+            </button>
+            <button
+              type="button"
+              onClick={() => switchTab('dm')}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'dm'
+                  ? 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Private Messages
+              {unreadPrivateCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500 text-white tabular-nums">
+                  {unreadPrivateCount > 99 ? '99+' : unreadPrivateCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Archive className="w-3.5 h-3.5 text-cyan-300" />}
+            onClick={() => setBackupModalOpen(true)}
+            title="View, download, and restore 7-day chat backups"
           >
-            <Users className="w-3.5 h-3.5" />
-            All Members Group
-          </button>
-          <button
-            type="button"
-            onClick={() => switchTab('dm')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-              activeTab === 'dm'
-                ? 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <Lock className="w-3.5 h-3.5" />
-            Private Messages
-            {unreadPrivateCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500 text-white tabular-nums">
-                {unreadPrivateCount > 99 ? '99+' : unreadPrivateCount}
-              </span>
-            )}
-          </button>
+            Chat Backup
+          </Button>
         </div>
       </div>
 
@@ -73,6 +89,11 @@ export default function GroupChat() {
       ) : (
         <GroupChatPanel />
       )}
+
+      <ChatBackupModal
+        isOpen={backupModalOpen}
+        onClose={() => setBackupModalOpen(false)}
+      />
     </div>
   )
 }
