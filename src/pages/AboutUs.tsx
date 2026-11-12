@@ -210,13 +210,15 @@ export default function AboutUs() {
             <h2 className="text-lg font-bold text-white tracking-tight">Created By</h2>
           </div>
 
-          <div className="glass-subcard p-5 sm:p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6 text-center sm:text-left">
-            {/* Creator Profile Avatar */}
+          <div className="glass-subcard p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-5 sm:gap-7 text-center sm:text-left">
+            {/* Creator Portrait Photo */}
             <div className="relative shrink-0">
-              <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-[#23326b] via-[#4f46e5] to-[#0ea5e9] p-[2px] shadow-[0_14px_34px_-8px_rgba(34,211,238,0.45)]">
-                <div className="w-full h-full rounded-[22px] bg-[#0b1332]/90 backdrop-blur-md flex items-center justify-center border border-white/20">
-                  <span className="text-3xl font-extrabold tracking-tight text-white">K</span>
-                </div>
+              <div className="w-28 h-36 sm:w-32 sm:h-40 md:w-36 md:h-44 rounded-3xl p-1 bg-gradient-to-br from-white/40 via-cyan-300/30 to-violet-400/35 border border-white/30 backdrop-blur-md shadow-[0_16px_38px_-10px_rgba(34,211,238,0.45)]">
+                <img
+                  src="/images/kasinath-about.jpg"
+                  alt="Kasinath, Founder and Creator of TeamConnect"
+                  className="w-full h-full rounded-[20px] object-cover object-center"
+                />
               </div>
               <span
                 aria-hidden="true"
