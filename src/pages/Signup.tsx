@@ -17,9 +17,9 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { fetchPublicAvailableTeams } from '../services/teamconnect'
+import { fetchPublicAvailableTeams, fetchWorkspaceCapacity } from '../services/teamconnect'
 import { getDashboardPath } from '../types/auth'
-import type { PublicTeamOption } from '../types/database'
+import type { PublicTeamOption, WorkspaceCapacityInfo } from '../types/database'
 import { Badge, BrandLogo, Button } from '../components/ui'
 import { isValidGitHubUrl, isValidLinkedInUrl } from '../utils/validation'
 
@@ -53,12 +53,19 @@ export default function Signup() {
     teamJoined?: boolean
     teamError?: string | null
   } | null>(null)
+  const [workspaceCapacity, setWorkspaceCapacity] = useState<WorkspaceCapacityInfo | null>(null)
 
   useEffect(() => {
     let active = true
-    void fetchPublicAvailableTeams()
-      .then((list) => {
-        if (active) setTeams(list)
+    void Promise.all([
+      fetchPublicAvailableTeams(),
+      fetchWorkspaceCapacity(),
+    ])
+      .then(([teamList, cap]) => {
+        if (active) {
+          setTeams(teamList)
+          setWorkspaceCapacity(cap)
+        }
       })
       .catch(() => {
         if (active) setTeams([])
@@ -94,6 +101,11 @@ export default function Signup() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
+
+    if (workspaceCapacity?.is_workspace_full) {
+      setError('Workspace has reached its maximum capacity of 20 approved members. New registrations are temporarily closed.')
+      return
+    }
 
     if (!MEMBER_ID_REGEX.test(normalizedMemberId)) {
       setError('Member ID must be TC followed by exactly three digits (for example, TC001, TC002, TC003).')
@@ -252,6 +264,31 @@ export default function Signup() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {/* Workspace Capacity Status Banner */}
+            {workspaceCapacity?.is_workspace_full ? (
+              <div
+                role="alert"
+                className="p-4 rounded-2xl bg-rose-500/20 border border-rose-400/40 text-rose-100 text-sm space-y-1"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping" />
+                  <p className="font-bold text-white">Workspace Full (20/20 Members)</p>
+                </div>
+                <p className="text-xs text-rose-200">
+                  Team Connect has reached its maximum authorized limit of 20 approved members. New member registrations are temporarily closed.
+                </p>
+              </div>
+            ) : workspaceCapacity ? (
+              <div className="flex items-center justify-between text-xs text-slate-300 bg-white/10 border border-white/20 rounded-xl px-3.5 py-2">
+                <span>
+                  Workspace Capacity: <strong className="text-cyan-300">{workspaceCapacity.approved_members}/20</strong> members
+                </span>
+                <span className="text-emerald-300 font-medium">
+                  {workspaceCapacity.available_workspace_spaces} spot(s) remaining
+                </span>
+              </div>
+            ) : null}
+
             {error && (
               <div
                 role="alert"
@@ -504,7 +541,15 @@ export default function Signup() {
                             <span className="text-sm font-semibold text-white truncate">
                               {team.name}
                             </span>
-                            <Badge variant={team.is_full ? 'danger' : 'info'}>
+                            <Badge
+                              variant={
+                                team.is_full
+                                  ? 'danger'
+                                  : team.member_count < 4
+                                  ? 'warning'
+                                  : 'success'
+                              }
+                            >
                               {team.member_count}/{team.max_members}
                             </Badge>
                           </div>
@@ -513,7 +558,9 @@ export default function Signup() {
                           )}
                           <p className="text-[11px] font-medium text-cyan-200">
                             {team.is_full
-                              ? 'Team Full (0 spaces available)'
+                              ? 'Team Full (5/5)'
+                              : team.member_count < 4
+                              ? `Under target (${team.member_count}/5 members, min 4 recommended)`
                               : `${team.available_spaces} space${team.available_spaces === 1 ? '' : 's'} available`}
                           </p>
                         </div>
@@ -564,7 +611,7 @@ export default function Signup() {
               <Button
                 type="submit"
                 className="w-full sm:w-auto"
-                disabled={submitting}
+                disabled={submitting || Boolean(workspaceCapacity?.is_workspace_full)}
                 icon={
                   submitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -573,7 +620,11 @@ export default function Signup() {
                   )
                 }
               >
-                {submitting ? 'Creating account...' : 'Create Member Account'}
+                {submitting
+                  ? 'Creating account...'
+                  : workspaceCapacity?.is_workspace_full
+                  ? 'Workspace Full (20/20)'
+                  : 'Create Member Account'}
               </Button>
             </div>
           </form>

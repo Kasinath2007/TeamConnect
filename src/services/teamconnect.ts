@@ -39,6 +39,7 @@ import type {
   TeamSummary,
   UserChatBackupExport,
   WebsiteBrandingSetting,
+  WorkspaceCapacityInfo,
 } from '../types/database'
 
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -855,6 +856,29 @@ export async function fetchPublicAvailableTeams(): Promise<PublicTeamOption[]> {
     throw new Error(error.message)
   }
   return (data ?? []) as PublicTeamOption[]
+}
+
+export async function fetchWorkspaceCapacity(): Promise<WorkspaceCapacityInfo> {
+  const { data, error } = await supabase.rpc('get_workspace_capacity')
+  if (error || !data) {
+    const { count } = await supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .eq('approval_status', 'approved')
+    const approved = count ?? 0
+    return {
+      approved_members: approved,
+      pending_members: 0,
+      max_workspace_capacity: 20,
+      available_workspace_spaces: Math.max(0, 20 - approved),
+      is_workspace_full: approved >= 20,
+      total_teams: 0,
+      teams_under_target: 0,
+      target_min_team_capacity: 4,
+      max_team_capacity: 5,
+    }
+  }
+  return data as WorkspaceCapacityInfo
 }
 
 export async function memberJoinTeam(

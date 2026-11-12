@@ -708,7 +708,15 @@ export default function MemberDashboard() {
                             <p className="text-sm font-semibold text-white truncate">
                               {team.name}
                             </p>
-                            <Badge variant={team.is_full ? 'danger' : 'info'}>
+                            <Badge
+                              variant={
+                                team.is_full
+                                  ? 'danger'
+                                  : team.member_count < 4
+                                  ? 'warning'
+                                  : 'success'
+                              }
+                            >
                               {team.member_count}/{team.max_members} members
                             </Badge>
                           </div>
@@ -717,7 +725,9 @@ export default function MemberDashboard() {
                           </p>
                           <p className="text-[11px] font-medium text-cyan-200 mt-0.5">
                             {team.is_full
-                              ? 'Team Full'
+                              ? 'Team Full (5/5)'
+                              : team.member_count < 4
+                              ? `Under target (${team.member_count}/5 members, min 4 recommended)`
                               : `${team.available_spaces} space${team.available_spaces === 1 ? '' : 's'} available`}
                           </p>
                         </div>

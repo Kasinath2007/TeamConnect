@@ -187,8 +187,13 @@ export default function Members() {
             </p>
             <p className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums mt-0.5">
               {totalMembers}
+              <span className="text-base sm:text-lg font-normal text-slate-400 ml-1">/ 20</span>
             </p>
-            <p className="text-xs text-slate-400 mt-0.5 truncate">Approved directory accounts</p>
+            <p className="text-xs text-slate-400 mt-0.5 truncate">
+              {totalMembers >= 20
+                ? 'Workspace capacity reached (20/20)'
+                : `${20 - totalMembers} workspace spot${20 - totalMembers === 1 ? '' : 's'} available`}
+            </p>
           </div>
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-400/30 flex items-center justify-center shrink-0 text-cyan-300 shadow-sm shadow-cyan-500/10">
             <Users className="w-6 h-6" />

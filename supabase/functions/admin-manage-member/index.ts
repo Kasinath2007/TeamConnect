@@ -153,6 +153,23 @@ Deno.serve(async (req: Request) => {
           400,
         )
       }
+
+      // Check workspace capacity (maximum 20 approved members)
+      const { count: approvedCount, error: capCheckErr } = await adminClient
+        .from('profiles')
+        .select('*', { count: 'exact', head: true })
+        .eq('approval_status', 'approved')
+
+      if (capCheckErr) {
+        return jsonResponse({ error: 'Unable to verify workspace capacity.' }, 500)
+      }
+
+      if ((approvedCount ?? 0) >= 20) {
+        return jsonResponse(
+          { error: 'Workspace has reached its maximum capacity of 20 approved members.' },
+          400,
+        )
+      }
       if (!isValidEmail(email)) {
         return jsonResponse({ error: 'Valid email address is required.' }, 400)
       }
@@ -481,7 +498,7 @@ Deno.serve(async (req: Request) => {
             .from('team_members')
             .select('*', { count: 'exact', head: true })
             .eq('team_id', tid)
-          const cap = typeof teamRow?.max_members === 'number' ? teamRow.max_members : 5
+          const cap = Math.min(typeof teamRow?.max_members === 'number' ? teamRow.max_members : 5, 5)
           if ((currentCount ?? 0) >= cap) {
             return jsonResponse(
               {

@@ -79,6 +79,18 @@ export interface PublicTeamOption {
   is_full: boolean
 }
 
+export interface WorkspaceCapacityInfo {
+  approved_members: number
+  pending_members: number
+  max_workspace_capacity: number
+  available_workspace_spaces: number
+  is_workspace_full: boolean
+  total_teams: number
+  teams_under_target: number
+  target_min_team_capacity: number
+  max_team_capacity: number
+}
+
 export interface WebsiteBrandingSetting {
   logo_url: string | null
   logo_path: string | null

@@ -113,7 +113,9 @@ type ControlTab =
   | 'login-history'
   | 'activity-history'
 
-const MAX_TEAM_CAPACITY = 20
+const MAX_TEAM_CAPACITY = 5
+const TARGET_MIN_TEAM_CAPACITY = 4
+const MAX_WORKSPACE_CAPACITY = 20
 
 const statusBadgeVariant: Record<ApprovalStatus, 'success' | 'warning' | 'danger' | 'default'> = {
   approved: 'success',
@@ -1293,6 +1295,35 @@ export default function AdminControlPanel() {
           {/* A. MEMBERS */}
           {activeTab === 'members' && (
             <div className="space-y-4">
+              {/* Workspace Capacity Header Bar */}
+              <div className="glass-nav p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 border border-white/20">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500/25 to-cyan-500/25 border border-white/30 flex items-center justify-center text-cyan-200 shrink-0">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-bold text-white">
+                        Workspace Capacity: <span className="text-cyan-300 font-extrabold tabular-nums">{approvedMembers.length}/20</span> Members
+                      </p>
+                      <Badge variant={approvedMembers.length >= MAX_WORKSPACE_CAPACITY ? 'danger' : 'success'}>
+                        {approvedMembers.length >= MAX_WORKSPACE_CAPACITY
+                          ? 'Workspace Full (20/20)'
+                          : `${MAX_WORKSPACE_CAPACITY - approvedMembers.length} space(s) available`}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Target workspace arrangement: 4 teams of 5 members each (20 members maximum).
+                    </p>
+                  </div>
+                </div>
+                {approvedMembers.length >= MAX_WORKSPACE_CAPACITY && (
+                  <span className="text-xs font-semibold text-rose-300 bg-rose-500/15 border border-rose-400/30 px-3 py-1 rounded-full">
+                    Max capacity reached — new registrations blocked
+                  </span>
+                )}
+              </div>
+
               <Card padding="sm">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="flex flex-col sm:flex-row gap-3 flex-1">
@@ -1643,9 +1674,14 @@ export default function AdminControlPanel() {
           {activeTab === 'teams' && (
             <div className="space-y-4">
               <div className="flex flex-wrap justify-between items-center gap-3">
-                <p className="text-sm text-slate-200">
-                  {teams.length} team(s) configured (maximum {MAX_TEAM_CAPACITY} members per team)
-                </p>
+                <div>
+                  <p className="text-sm font-semibold text-white">
+                    {teams.length} Team(s) Configured
+                  </p>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    Capacity: 5 members maximum per team (target: 4–5 members). Teams can remain temporarily below 4 during assignment.
+                  </p>
+                </div>
                 <Button icon={<Plus className="w-4 h-4" />} onClick={openCreateTeamModal}>
                   Create Team
                 </Button>
@@ -1685,12 +1721,22 @@ export default function AdminControlPanel() {
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        <Badge variant={team.isFull ? 'danger' : 'info'}>
+                        <Badge
+                          variant={
+                            team.isFull
+                              ? 'danger'
+                              : team.memberCount < 4
+                              ? 'warning'
+                              : 'success'
+                          }
+                        >
                           {team.memberCount}/{team.max_members} members
                         </Badge>
                         <span className="text-[11px] font-medium text-cyan-200">
                           {team.isFull
-                            ? 'Team Full'
+                            ? 'Team Full (5/5)'
+                            : team.memberCount < 4
+                            ? `Under target (${team.memberCount}/5)`
                             : `${team.availableSpaces} space${team.availableSpaces === 1 ? '' : 's'} left`}
                         </span>
                       </div>
@@ -2733,7 +2779,7 @@ export default function AdminControlPanel() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-1">
               <p className="text-sm font-medium text-slate-100">
                 Members ({tMemberIds.length}/{MAX_TEAM_CAPACITY})
               </p>
@@ -2741,6 +2787,11 @@ export default function AdminControlPanel() {
                 {MAX_TEAM_CAPACITY - tMemberIds.length} space(s) left
               </span>
             </div>
+            {tMemberIds.length < TARGET_MIN_TEAM_CAPACITY && (
+              <p className="text-xs text-amber-300 mb-2">
+                Advisory: Target minimum is 4 members (teams can remain temporarily below 4 during assignment).
+              </p>
+            )}
             <div className="max-h-40 overflow-y-auto border border-white/20 bg-white/10 rounded-2xl p-3 space-y-2">
               {approvedMembers.map((m) => {
                 const checked = tMemberIds.includes(m.id)
@@ -2845,13 +2896,18 @@ export default function AdminControlPanel() {
             </span>
             <span>
               {assignTeamMemberIds.length >= (assignTeamTarget?.max_members ?? MAX_TEAM_CAPACITY)
-                ? 'Team Full'
+                ? 'Team Full (5/5)'
                 : `${
                     (assignTeamTarget?.max_members ?? MAX_TEAM_CAPACITY) -
                     assignTeamMemberIds.length
                   } space(s) available`}
             </span>
           </div>
+          {assignTeamMemberIds.length < TARGET_MIN_TEAM_CAPACITY && (
+            <p className="text-xs text-amber-300">
+              Advisory: Target minimum is 4 members (teams can remain temporarily below 4 during assignment).
+            </p>
+          )}
           {assignTeamTarget && !assignTeamTarget.is_active && (
             <div className="p-3 rounded-2xl bg-amber-500/20 border border-amber-300/40 text-xs text-amber-100">
               This team is inactive. You can remove existing members, or activate the team first to add new members.

@@ -37,7 +37,8 @@ import {
 } from '../services/teamconnect'
 import type { MemberDirectoryItem } from '../types/database'
 
-const MAX_TEAM_CAPACITY = 20
+const MAX_TEAM_CAPACITY = 5
+const TARGET_MIN_TEAM_CAPACITY = 4
 
 export default function TeamDetail() {
   const { id } = useParams<{ id: string }>()
@@ -374,9 +375,21 @@ export default function TeamDetail() {
           </div>
 
           <div className="flex flex-wrap gap-2 shrink-0">
-            <Badge variant={isFull ? 'danger' : 'info'}>
+            <Badge
+              variant={
+                isFull
+                  ? 'danger'
+                  : members.length < TARGET_MIN_TEAM_CAPACITY
+                  ? 'warning'
+                  : 'success'
+              }
+            >
               {members.length}/{maxMembers} members •{' '}
-              {isFull ? 'Team Full' : `${availableSpaces} space(s) left`}
+              {isFull
+                ? 'Team Full (5/5)'
+                : members.length < TARGET_MIN_TEAM_CAPACITY
+                ? `Under target (${members.length}/5)`
+                : `${availableSpaces} space(s) left`}
             </Badge>
             <Badge variant="success">{completedProjects.length} completed</Badge>
             <Badge variant="warning">{ongoingProjects.length} ongoing</Badge>

@@ -133,6 +133,26 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     })
 
+    // Check total workspace capacity (maximum 20 approved members)
+    const { count: approvedCount, error: capacityErr } = await adminClient
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .eq('approval_status', 'approved')
+
+    if (capacityErr) {
+      return jsonResponse({ error: 'Unable to verify workspace capacity.' }, 500)
+    }
+
+    if ((approvedCount ?? 0) >= 20) {
+      return jsonResponse(
+        {
+          error:
+            'Workspace has reached its maximum capacity of 20 approved members. New registrations are temporarily closed.',
+        },
+        403,
+      )
+    }
+
     // Check Member ID uniqueness before creating Auth user
     const { data: existingMember, error: lookupError } = await adminClient
       .from('profiles')
@@ -150,7 +170,7 @@ Deno.serve(async (req: Request) => {
       )
     }
 
-    // Pre-check selected team capacity before creating Auth user
+    // Pre-check selected team capacity before creating Auth user (max 5 members per team)
     if (teamId) {
       const { data: teamRow, error: teamLookupErr } = await adminClient
         .from('teams')
@@ -171,11 +191,11 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: 'Unable to verify team capacity.' }, 500)
       }
 
-      const maxAllowed = typeof teamRow.max_members === 'number' ? teamRow.max_members : 5
+      const maxAllowed = Math.min(typeof teamRow.max_members === 'number' ? teamRow.max_members : 5, 5)
       if ((currentMembersCount ?? 0) >= maxAllowed) {
         return jsonResponse(
           {
-            error: `Team "${teamRow.name}" is full (${currentMembersCount}/${maxAllowed} members). Please choose another team.`,
+            error: `Team "${teamRow.name}" is full (${currentMembersCount}/${maxAllowed} members). Maximum 5 members allowed per team. Please choose another team.`,
           },
           409,
         )

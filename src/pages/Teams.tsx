@@ -30,7 +30,8 @@ import {
 } from '../services/teamconnect'
 import type { MemberDirectoryItem, TeamSummary } from '../types/database'
 
-const MAX_TEAM_CAPACITY = 20
+const MAX_TEAM_CAPACITY = 5
+const TARGET_MIN_TEAM_CAPACITY = 4
 
 export default function Teams() {
   const { user, role } = useAuth()
@@ -182,7 +183,7 @@ export default function Teams() {
         <div>
           <h1 className="section-title">Teams</h1>
           <p className="section-subtitle mt-1">
-            Explore teams, team leaders, capacity (max 20 members), and completed projects.
+            Explore teams, team leaders, capacity (target: 4–5 members, max 5), and projects.
           </p>
         </div>
         {isAdmin && (
@@ -289,13 +290,28 @@ export default function Teams() {
                   <div className="space-y-3 pt-2">
                     {/* Colorful Capacity Progress */}
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-cyan-200">
-                          {team.isFull
-                            ? 'Team Full'
-                            : `${team.availableSpaces} space${team.availableSpaces === 1 ? '' : 's'} available`}
-                        </span>
-                        <Badge variant={team.isFull ? 'danger' : 'info'}>
+                      <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-medium text-cyan-200">
+                            {team.isFull
+                              ? 'Team Full (5/5)'
+                              : `${team.availableSpaces} space${team.availableSpaces === 1 ? '' : 's'} available`}
+                          </span>
+                          {team.memberCount < 4 && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-400/30 px-1.5 py-0.5 rounded-full">
+                              Under target (&lt; 4)
+                            </span>
+                          )}
+                        </div>
+                        <Badge
+                          variant={
+                            team.isFull
+                              ? 'danger'
+                              : team.memberCount < 4
+                              ? 'warning'
+                              : 'success'
+                          }
+                        >
                           {team.memberCount}/{team.max_members} members
                         </Badge>
                       </div>
@@ -304,7 +320,9 @@ export default function Teams() {
                           className={`h-full rounded-full transition-all duration-300 ${
                             team.isFull
                               ? 'bg-gradient-to-r from-rose-400 to-pink-500 shadow-[0_0_12px_rgba(244,63,94,0.6)]'
-                              : 'bg-gradient-to-r from-cyan-300 via-violet-400 to-pink-400 shadow-[0_0_12px_rgba(124,77,255,0.55)]'
+                              : team.memberCount < 4
+                              ? 'bg-gradient-to-r from-amber-400 to-orange-400 shadow-[0_0_12px_rgba(251,191,36,0.55)]'
+                              : 'bg-gradient-to-r from-cyan-300 via-violet-400 to-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.55)]'
                           }`}
                           style={{
                             width: `${Math.min(100, Math.round((team.memberCount / team.max_members) * 100))}%`,
@@ -437,7 +455,7 @@ export default function Teams() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-1">
               <p className="text-sm font-medium text-slate-100">
                 Assign Team Members ({selectedMemberIds.length}/{MAX_TEAM_CAPACITY})
               </p>
@@ -445,6 +463,11 @@ export default function Teams() {
                 {MAX_TEAM_CAPACITY - selectedMemberIds.length} space(s) left
               </span>
             </div>
+            {selectedMemberIds.length < TARGET_MIN_TEAM_CAPACITY && (
+              <p className="text-xs text-amber-300 mb-2">
+                Advisory: Target minimum is 4 members (teams can remain temporarily below 4 during assignment).
+              </p>
+            )}
             <div className="max-h-40 overflow-y-auto border border-white/20 rounded-2xl bg-white/10 p-3 space-y-2">
               {members.length === 0 ? (
                 <p className="text-xs text-slate-300">No approved members available.</p>
