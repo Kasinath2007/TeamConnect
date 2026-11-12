@@ -1,0 +1,70 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/layout/Layout'
+import ProtectedRoute from './components/auth/ProtectedRoute'
+import { AuthProvider } from './context/AuthContext'
+import { BrandingProvider } from './context/BrandingContext'
+import { useAuth } from './hooks/useAuth'
+import { getDashboardPath } from './types/auth'
+import Login from './pages/Login'
+import Signup from './pages/Signup'
+import ResetPassword from './pages/ResetPassword'
+import AdminDashboard from './pages/AdminDashboard'
+import AdminControlPanel from './pages/AdminControlPanel'
+import MemberDashboard from './pages/MemberDashboard'
+import Members from './pages/Members'
+import MemberDetail from './pages/MemberDetail'
+import Teams from './pages/Teams'
+import TeamDetail from './pages/TeamDetail'
+import Projects from './pages/Projects'
+import ProjectDetail from './pages/ProjectDetail'
+import Roles from './pages/Roles'
+import RoleDetail from './pages/RoleDetail'
+import GroupChat from './pages/GroupChat'
+import NotFound from './pages/NotFound'
+
+function RoleRedirect() {
+  const { role } = useAuth()
+  return <Navigate to={getDashboardPath(role)} replace />
+}
+
+function App() {
+  return (
+    <BrandingProvider>
+      <AuthProvider>
+        <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route element={<Layout />}>
+            <Route path="/" element={<RoleRedirect />} />
+
+            <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+              <Route path="/admin" element={<AdminDashboard />} />
+              <Route path="/admin/control" element={<AdminControlPanel />} />
+            </Route>
+
+            <Route element={<ProtectedRoute allowedRoles={['member']} />}>
+              <Route path="/member" element={<MemberDashboard />} />
+            </Route>
+
+            <Route path="/members" element={<Members />} />
+            <Route path="/members/:id" element={<MemberDetail />} />
+            <Route path="/teams" element={<Teams />} />
+            <Route path="/teams/:id" element={<TeamDetail />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/projects/:id" element={<ProjectDetail />} />
+            <Route path="/roles" element={<Roles />} />
+            <Route path="/roles/:id" element={<RoleDetail />} />
+            <Route path="/chat" element={<GroupChat />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Route>
+      </Routes>
+    </AuthProvider>
+    </BrandingProvider>
+  )
+}
+
+export default App

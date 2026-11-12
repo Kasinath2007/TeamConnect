@@ -1,0 +1,537 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import {
+  AlertCircle,
+  ArrowLeft,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  IdCard,
+  Loader2,
+  Lock,
+  Mail,
+  User,
+  UserPlus,
+  UsersRound,
+} from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
+import { fetchPublicAvailableTeams } from '../services/teamconnect'
+import { getDashboardPath } from '../types/auth'
+import type { PublicTeamOption } from '../types/database'
+import { Badge, BrandLogo, Button } from '../components/ui'
+
+const MEMBER_ID_REGEX = /^TC[0-9]{3}$/
+
+export default function Signup() {
+  const { user, role, loading, signUpMember } = useAuth()
+  const navigate = useNavigate()
+
+  const [memberId, setMemberId] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [department, setDepartment] = useState('')
+  const [jobTitle, setJobTitle] = useState('')
+  const [skillsInput, setSkillsInput] = useState('')
+  const [bio, setBio] = useState('')
+  const [selectedTeamId, setSelectedTeamId] = useState<string>('')
+  const [teams, setTeams] = useState<PublicTeamOption[]>([])
+  const [loadingTeams, setLoadingTeams] = useState(true)
+
+  const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [registered, setRegistered] = useState<{
+    memberId: string
+    emailConfirmationRequired: boolean
+    teamJoined?: boolean
+    teamError?: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    let active = true
+    void fetchPublicAvailableTeams()
+      .then((list) => {
+        if (active) setTeams(list)
+      })
+      .catch(() => {
+        if (active) setTeams([])
+      })
+      .finally(() => {
+        if (active) setLoadingTeams(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (!loading && user && role) {
+    return <Navigate to={getDashboardPath(role)} replace />
+  }
+
+  function handleMemberIdChange(value: string) {
+    const cleaned = value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+    setMemberId(cleaned.slice(0, 5))
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+
+    const normalizedMemberId = memberId.trim().toUpperCase()
+    const trimmedName = fullName.trim()
+    const trimmedEmail = email.trim()
+    const trimmedDepartment = department.trim()
+    const trimmedJobTitle = jobTitle.trim()
+    const trimmedBio = bio.trim()
+    const skills = skillsInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    if (!MEMBER_ID_REGEX.test(normalizedMemberId)) {
+      setError('Member ID must be TC followed by exactly three digits (for example, TC001, TC002, TC003).')
+      return
+    }
+    if (trimmedName.length < 2) {
+      setError('Full name must be at least 2 characters.')
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid email address.')
+      return
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.')
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    if (!trimmedDepartment || !trimmedJobTitle) {
+      setError('Department and job title are required.')
+      return
+    }
+
+    if (selectedTeamId) {
+      const chosen = teams.find((t) => t.id === selectedTeamId)
+      if (chosen?.is_full) {
+        setError(`Team "${chosen.name}" is full (5/5 members). Please choose another team or decide later.`)
+        return
+      }
+    }
+
+    setSubmitting(true)
+    const result = await signUpMember({
+      memberId: normalizedMemberId,
+      fullName: trimmedName,
+      email: trimmedEmail,
+      password,
+      department: trimmedDepartment,
+      jobTitle: trimmedJobTitle,
+      skills,
+      bio: trimmedBio,
+      teamId: selectedTeamId || undefined,
+    })
+    setSubmitting(false)
+
+    if (result.error || !result.memberId) {
+      setError(result.error ?? 'Registration failed. Please try again.')
+      return
+    }
+
+    setRegistered({
+      memberId: result.memberId,
+      emailConfirmationRequired: result.emailConfirmationRequired,
+      teamJoined: result.teamJoined,
+      teamError: result.teamError,
+    })
+
+    setTimeout(() => {
+      navigate('/login', {
+        replace: true,
+        state: {
+          registeredMemberId: result.memberId,
+          emailConfirmationRequired: result.emailConfirmationRequired,
+          teamJoined: result.teamJoined,
+          teamError: result.teamError,
+        },
+      })
+    }, 2600)
+  }
+
+  return (
+    <div className="min-h-screen liquid-canvas relative overflow-hidden flex items-center justify-center p-4 sm:p-6 lg:p-10 text-white">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="liquid-orb absolute -top-24 -left-24 w-96 h-96 rounded-full bg-violet-600/35 blur-[110px]" />
+        <div className="liquid-orb absolute top-[20%] -right-24 w-96 h-96 rounded-full bg-pink-500/30 blur-[110px]" style={{ animationDelay: '-5s' }} />
+        <div className="liquid-orb absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-cyan-400/25 blur-[110px]" style={{ animationDelay: '-9s' }} />
+      </div>
+
+      <div className="relative z-10 w-full max-w-2xl glass-surface rounded-[30px] p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-3">
+            <BrandLogo variant="dark" maxSize={44} showTitle={false} />
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-white">
+                Member Registration
+              </h1>
+              <p className="text-sm text-slate-200">
+                Choose your Member ID (e.g., TC001) and create your profile
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 text-sm font-medium text-white transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Login
+          </Link>
+        </div>
+
+        {registered ? (
+          <div className="py-6 space-y-5 text-center">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 flex items-center justify-center">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-xl font-bold text-white">
+                Account Created &amp; Approved!
+              </h2>
+              <p className="text-sm text-slate-200">
+                Your Member ID is registered. Use this Member ID and your password on the <strong className="text-white">Member Login</strong> page:
+              </p>
+              <div className="inline-block px-5 py-2.5 rounded-2xl glass-active-lens text-2xl font-bold tracking-wider text-white">
+                {registered.memberId}
+              </div>
+              <p className="text-xs text-slate-200 max-w-md mx-auto pt-1">
+                {registered.emailConfirmationRequired
+                  ? 'Please confirm your email via the link sent to your inbox, then sign in right away.'
+                  : 'Your account is approved and ready. Redirecting you to the login page...'}
+              </p>
+              {registered.teamError && (
+                <p className="text-xs text-amber-100 bg-amber-500/20 border border-amber-300/40 rounded-2xl p-3 max-w-md mx-auto">
+                  {registered.teamError}
+                </p>
+              )}
+            </div>
+            <Button
+              type="button"
+              onClick={() =>
+                navigate('/login', {
+                  replace: true,
+                  state: {
+                    registeredMemberId: registered.memberId,
+                    emailConfirmationRequired: registered.emailConfirmationRequired,
+                    teamJoined: registered.teamJoined,
+                    teamError: registered.teamError,
+                  },
+                })
+              }
+            >
+              Continue to Login
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {error && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-2xl bg-rose-500/20 border border-rose-300/45 flex items-start gap-2.5 text-sm text-rose-100"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-200" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="customMemberId" className="block text-sm font-medium text-slate-100 mb-1.5">
+                Choose Your Member ID *
+              </label>
+              <div className="relative">
+                <IdCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                <input
+                  id="customMemberId"
+                  type="text"
+                  required
+                  value={memberId}
+                  onChange={(e) => handleMemberIdChange(e.target.value)}
+                  placeholder="TC001"
+                  className="input-field pl-10 uppercase"
+                  disabled={submitting}
+                />
+              </div>
+              <p className="text-xs text-slate-200 mt-1">
+                Must be <strong className="text-white">TC</strong> followed by exactly 3 digits (e.g., TC001, TC002, TC003). Cannot be changed by members after registration.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="fullName" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  Full Name *
+                </label>
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                  <input
+                    id="fullName"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Alex Morgan"
+                    className="input-field pl-10"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="signupEmail" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  Email Address *
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                  <input
+                    id="signupEmail"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="alex@company.com"
+                    className="input-field pl-10"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="signupPassword" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  Password *
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                  <input
+                    id="signupPassword"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min. 6 characters"
+                    className="input-field pl-10 pr-11"
+                    disabled={submitting}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-200 hover:text-white hover:bg-white/15"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  Confirm Password *
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                  <input
+                    id="confirmPassword"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className="input-field pl-10"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="department" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  Department *
+                </label>
+                <div className="relative">
+                  <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                  <input
+                    id="department"
+                    type="text"
+                    required
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="Engineering"
+                    className="input-field pl-10"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="jobTitle" className="block text-sm font-medium text-slate-100 mb-1.5">
+                  Job Title *
+                </label>
+                <div className="relative">
+                  <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                  <input
+                    id="jobTitle"
+                    type="text"
+                    required
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="Frontend Developer"
+                    className="input-field pl-10"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Optional Team Selection */}
+            <div className="glass-subcard p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <UsersRound className="w-4 h-4 text-cyan-200" />
+                  <span className="text-sm font-semibold text-white">
+                    Select Team <span className="font-normal text-slate-200">(Optional)</span>
+                  </span>
+                </div>
+                {selectedTeamId && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTeamId('')}
+                    className="text-xs font-medium text-cyan-200 hover:text-white"
+                  >
+                    Clear selection
+                  </button>
+                )}
+              </div>
+
+              {loadingTeams ? (
+                <div className="flex items-center gap-2 text-xs text-slate-200 py-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-cyan-300" />
+                  Loading available teams...
+                </div>
+              ) : teams.length === 0 ? (
+                <p className="text-xs text-slate-200">
+                  No teams are available yet. You can select a team later from your Member Dashboard.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
+                  {teams.map((team) => {
+                    const isSelected = selectedTeamId === team.id
+                    return (
+                      <label
+                        key={team.id}
+                        className={`flex items-start gap-2.5 p-3 rounded-2xl border text-left transition-all ${
+                          team.is_full
+                            ? 'bg-white/[0.04] border-white/15 opacity-60 cursor-not-allowed'
+                            : isSelected
+                              ? 'glass-active-lens cursor-pointer'
+                              : 'bg-white/10 border-white/20 hover:bg-white/18 cursor-pointer'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="teamSelection"
+                          value={team.id}
+                          checked={isSelected}
+                          disabled={team.is_full || submitting}
+                          onChange={() => setSelectedTeamId(team.id)}
+                          className="mt-1 accent-violet-400"
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-white truncate">
+                              {team.name}
+                            </span>
+                            <Badge variant={team.is_full ? 'danger' : 'info'}>
+                              {team.member_count}/{team.max_members}
+                            </Badge>
+                          </div>
+                          {team.description && (
+                            <p className="text-xs text-slate-200 line-clamp-2">{team.description}</p>
+                          )}
+                          <p className="text-[11px] font-medium text-cyan-200">
+                            {team.is_full
+                              ? 'Team Full (0 spaces available)'
+                              : `${team.available_spaces} space${team.available_spaces === 1 ? '' : 's'} available`}
+                          </p>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+              <p className="text-[11px] text-slate-200">
+                If you skip team selection now, you can join an available team later from your Member Dashboard.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="skills" className="block text-sm font-medium text-slate-100 mb-1.5">
+                Skills <span className="text-slate-300 font-normal">(comma-separated)</span>
+              </label>
+              <input
+                id="skills"
+                type="text"
+                value={skillsInput}
+                onChange={(e) => setSkillsInput(e.target.value)}
+                placeholder="React, TypeScript, UI Design"
+                className="input-field"
+                disabled={submitting}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="bio" className="block text-sm font-medium text-slate-100 mb-1.5">
+                Biography
+              </label>
+              <textarea
+                id="bio"
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Share a short overview of your background and interests..."
+                className="input-field resize-none"
+                disabled={submitting}
+              />
+            </div>
+
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p className="text-xs text-slate-200">
+                New registrations receive the Member role and are approved automatically.
+              </p>
+              <Button
+                type="submit"
+                className="w-full sm:w-auto"
+                disabled={submitting}
+                icon={
+                  submitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="w-4 h-4" />
+                  )
+                }
+              >
+                {submitting ? 'Creating account...' : 'Create Member Account'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
