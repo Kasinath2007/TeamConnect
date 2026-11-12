@@ -27,13 +27,13 @@ export default function Layout() {
       </div>
 
       <Navbar onMenuToggle={() => setSidebarOpen((open) => !open)} />
-      <div className="flex relative z-10">
+      <div className="flex relative">
         <Sidebar
           isOpen={sidebarOpen}
           onOpen={() => setSidebarOpen(true)}
           onClose={() => setSidebarOpen(false)}
         />
-        <main className="flex-1 px-3 pt-[5.25rem] pb-24 sm:px-5 md:pl-[16.5rem] md:pr-5 md:pt-24 md:pb-8 lg:pr-6 min-w-0">
+        <main className="relative z-10 flex-1 px-3 pt-[5.25rem] pb-24 sm:px-5 md:pl-[16.5rem] md:pr-5 md:pt-24 md:pb-8 lg:pr-6 min-w-0">
           <div key={location.pathname} className="animate-page-in">
             <Outlet />
           </div>

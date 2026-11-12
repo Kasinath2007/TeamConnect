@@ -120,7 +120,7 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
                       ? desktopNav.rect.visible
                         ? 'text-white font-semibold'
                         : 'glass-active-lens text-white font-semibold'
-                      : 'text-slate-100/90 hover:text-white hover:bg-white/12'
+                      : 'text-slate-100/90 hover:text-white hover:bg-white/[0.12]'
                   }`
                 }
               >
