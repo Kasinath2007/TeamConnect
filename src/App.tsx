@@ -20,6 +20,7 @@ import ProjectDetail from './pages/ProjectDetail'
 import Roles from './pages/Roles'
 import RoleDetail from './pages/RoleDetail'
 import GroupChat from './pages/GroupChat'
+import AboutUs from './pages/AboutUs'
 import NotFound from './pages/NotFound'
 
 function RoleRedirect() {
@@ -58,6 +59,7 @@ function App() {
             <Route path="/roles" element={<Roles />} />
             <Route path="/roles/:id" element={<RoleDetail />} />
             <Route path="/chat" element={<GroupChat />} />
+            <Route path="/about" element={<AboutUs />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>

@@ -6,6 +6,7 @@ import {
   FolderKanban,
   Shield,
   MessageSquare,
+  Info,
   Settings2,
   LogOut,
   X,
@@ -47,6 +48,7 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
     { to: '/projects', icon: FolderKanban, label: 'Projects' },
     { to: '/roles', icon: Shield, label: 'Roles' },
     { to: '/chat', icon: MessageSquare, label: 'Group Chat' },
+    { to: '/about', icon: Info, label: 'About Us' },
   ]
 
   const mobileDockItems = isAdmin
