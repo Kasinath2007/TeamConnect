@@ -831,8 +831,8 @@ export async function adminAssignTeamMembers(
   memberIds: string[],
 ): Promise<void> {
   const uniqueIds = Array.from(new Set(memberIds.filter(Boolean)))
-  if (uniqueIds.length > 5) {
-    throw new Error('A team can have a maximum of 5 members (including the team leader).')
+  if (uniqueIds.length > 20) {
+    throw new Error('A team can have a maximum of 20 members (including the team leader).')
   }
   const { error } = await supabase.rpc('admin_assign_team_members', {
     p_team_id: teamId,
@@ -929,7 +929,7 @@ export async function fetchTeams(options?: {
 
   return ((teamsRes.data ?? []) as Team[]).map((team) => {
     const memberSet = membersByTeam.get(team.id) ?? new Set<string>()
-    const maxMembers = typeof team.max_members === 'number' ? team.max_members : 5
+    const maxMembers = typeof team.max_members === 'number' ? team.max_members : 20
     const memberCount = memberSet.size
     const membersPreview = Array.from(memberSet)
       .map((uid) => profileMap.get(uid))
@@ -1052,8 +1052,8 @@ export async function createTeam(
   if (payload.leader_id && !memberIds.includes(payload.leader_id)) {
     throw new Error('Selected team leader must be an assigned member of this team.')
   }
-  if (memberIds.length > 5) {
-    throw new Error('A team can have a maximum of 5 members (including the team leader).')
+  if (memberIds.length > 20) {
+    throw new Error('A team can have a maximum of 20 members (including the team leader).')
   }
 
   const { data, error } = await supabase.rpc('admin_save_team', {
@@ -1091,8 +1091,8 @@ export async function updateTeam(
   if (payload.leader_id && !memberIds.includes(payload.leader_id)) {
     throw new Error('Selected team leader must be an assigned member of this team.')
   }
-  if (memberIds.length > 5) {
-    throw new Error('A team can have a maximum of 5 members (including the team leader).')
+  if (memberIds.length > 20) {
+    throw new Error('A team can have a maximum of 20 members (including the team leader).')
   }
 
   const { error } = await supabase.rpc('admin_save_team', {
@@ -1127,7 +1127,7 @@ export async function updateTeamLeader(
       .maybeSingle()
     if (!membership) {
       throw new Error(
-        `Selected leader must already be an assigned member of "${teamName}". Assign them to the team first (max 5 members).`,
+        `Selected leader must already be an assigned member of "${teamName}". Assign them to the team first (max 20 members).`,
       )
     }
   }

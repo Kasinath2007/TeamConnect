@@ -13,7 +13,6 @@ import {
   History,
   Image as ImageIcon,
   KeyRound,
-  Lock,
   MessageSquare,
   Plus,
   RotateCcw,
@@ -47,7 +46,6 @@ import {
 import GroupChatPanel from '../components/chat/GroupChatPanel'
 import LoginHistorySection from '../components/admin/LoginHistorySection'
 import ActivityHistorySection from '../components/admin/ActivityHistorySection'
-import PrivateMessagesAuditSection from '../components/admin/PrivateMessagesAuditSection'
 import ResetMemberPasswordModal, {
   type PasswordResetTarget,
 } from '../components/admin/ResetMemberPasswordModal'
@@ -113,7 +111,7 @@ type ControlTab =
   | 'login-history'
   | 'activity-history'
 
-const MAX_TEAM_CAPACITY = 5
+const MAX_TEAM_CAPACITY = 20
 
 const statusBadgeVariant: Record<ApprovalStatus, 'success' | 'warning' | 'danger' | 'default'> = {
   approved: 'success',
@@ -1056,10 +1054,9 @@ export default function AdminControlPanel() {
     { id: 'login-history', label: 'Login History', icon: History },
     { id: 'activity-history', label: 'Activity History', icon: ClipboardList },
     { id: 'photos', label: 'Member Photos', icon: Camera },
-    { id: 'branding', label: 'Website Branding', icon: Sparkles },
+    { id: 'branding', label: 'Logo Change', icon: Sparkles },
     { id: 'appearance', label: 'Login Appearance', icon: ImageIcon },
     { id: 'moderation', label: 'Chat & Security', icon: MessageSquare },
-    { id: 'private-audit', label: 'Private Audit', icon: Lock },
   ]
 
   useEffect(() => {
@@ -1179,7 +1176,7 @@ export default function AdminControlPanel() {
       case 'branding_logo':
         return {
           title: 'Remove Team Connect Logo',
-          label: 'Website Branding Logo',
+          label: 'Team Connect Logo',
           desc: 'This removes the custom logo from the navigation bar, sidebar, login page, and headers, reverting to the default TC mark.',
         }
     }
@@ -2005,12 +2002,12 @@ export default function AdminControlPanel() {
             </div>
           )}
 
-          {/* G. WEBSITE BRANDING */}
+          {/* G. LOGO CHANGE */}
           {activeTab === 'branding' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card className="space-y-5">
                 <div>
-                  <h2 className="text-lg font-semibold text-white">Website Branding</h2>
+                  <h2 className="text-lg font-semibold text-white">Logo Change</h2>
                   <p className="text-sm text-slate-200 mt-1">
                     Upload, replace, resize, or remove the Team Connect logo displayed on the login page, sidebar, navigation bar, and headers.
                   </p>
@@ -2070,7 +2067,7 @@ export default function AdminControlPanel() {
                         onClick={() => void handleSaveBrandingLogo()}
                         disabled={savingBranding}
                       >
-                        {savingBranding ? 'Saving...' : 'Save Branding'}
+                        {savingBranding ? 'Saving...' : 'Save Logo'}
                       </Button>
                       <Button
                         type="button"
@@ -2318,9 +2315,6 @@ export default function AdminControlPanel() {
               </Card>
             </div>
           )}
-
-          {/* I. PRIVATE MESSAGES AUDIT */}
-          {activeTab === 'private-audit' && <PrivateMessagesAuditSection />}
 
           {/* J. SEPARATE LOGIN HISTORY */}
           {activeTab === 'login-history' && <LoginHistorySection />}

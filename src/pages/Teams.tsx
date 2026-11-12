@@ -30,7 +30,7 @@ import {
 } from '../services/teamconnect'
 import type { MemberDirectoryItem, TeamSummary } from '../types/database'
 
-const MAX_TEAM_CAPACITY = 5
+const MAX_TEAM_CAPACITY = 20
 
 export default function Teams() {
   const { user, role } = useAuth()
@@ -182,7 +182,7 @@ export default function Teams() {
         <div>
           <h1 className="section-title">Teams</h1>
           <p className="section-subtitle mt-1">
-            Explore teams, team leaders, capacity (max 5 members), and completed projects.
+            Explore teams, team leaders, capacity (max 20 members), and completed projects.
           </p>
         </div>
         {isAdmin && (
@@ -348,7 +348,7 @@ export default function Teams() {
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         title="Create New Team"
-        subtitle="Set up a team (max 5 members including leader), upload a photo, and assign members."
+        subtitle="Set up a team (max 20 members including leader), upload a photo, and assign members."
         isSubmitting={saving}
         footer={
           <div className="flex justify-end gap-2">

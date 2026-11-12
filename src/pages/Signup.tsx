@@ -131,7 +131,7 @@ export default function Signup() {
     if (selectedTeamId) {
       const chosen = teams.find((t) => t.id === selectedTeamId)
       if (chosen?.is_full) {
-        setError(`Team "${chosen.name}" is full (5/5 members). Please choose another team or decide later.`)
+        setError(`Team "${chosen.name}" is full (${chosen.max_members}/${chosen.max_members} members). Please choose another team or decide later.`)
         return
       }
     }

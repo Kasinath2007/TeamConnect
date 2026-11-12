@@ -621,7 +621,7 @@ export default function MemberDashboard() {
                   </h2>
                   {primaryTeamDetail && (
                     <Badge variant="info">
-                      {primaryTeamDetail.members.length}/{primaryTeamDetail.team.max_members ?? 5}
+                      {primaryTeamDetail.members.length}/{primaryTeamDetail.team.max_members ?? 20}
                     </Badge>
                   )}
                   {primaryTeamDetail && !primaryTeamDetail.team.is_active && (
@@ -678,7 +678,7 @@ export default function MemberDashboard() {
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-slate-200">
-                You are not assigned to a team yet. Choose an available team below (up to 5 members per team):
+                You are not assigned to a team yet. Choose an available team below (up to 20 members per team):
               </p>
               {availableTeams.length === 0 ? (
                 <p className="text-xs text-slate-300 py-2">

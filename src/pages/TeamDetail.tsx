@@ -37,7 +37,7 @@ import {
 } from '../services/teamconnect'
 import type { MemberDirectoryItem } from '../types/database'
 
-const MAX_TEAM_CAPACITY = 5
+const MAX_TEAM_CAPACITY = 20
 
 export default function TeamDetail() {
   const { id } = useParams<{ id: string }>()

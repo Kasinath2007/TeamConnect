@@ -4,11 +4,15 @@ import {
   ArrowUpDown,
   Check,
   Search,
+  UserCheck,
   Users,
+  UserX,
   X,
 } from 'lucide-react'
 import { Avatar, Badge, Button, Card, EmptyState, PageLoadingSkeleton, PresenceBadge, ToastBanner } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
+import { usePresence } from '../hooks/usePresence'
+import { isUserCurrentlyActive } from '../utils/validation'
 import {
   fetchMemberDirectory,
   fetchRoles,
@@ -41,6 +45,36 @@ export default function Members() {
   const [selectedRole, setSelectedRole] = useState<string>('all')
   const [selectedStatus, setSelectedStatus] = useState<string>(isAdmin ? 'all' : 'approved')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
+
+  const { getUserPresence } = usePresence()
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setTick((t) => t + 1)
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  // Calculate live presence counts across directory members
+  const { totalMembers, activeMembers, inactiveMembers } = useMemo(() => {
+    void tick
+    // Only count approved directory accounts (or directory members if no approved filter applied)
+    const approvedList = members.filter((m) => m.approval_status === 'approved')
+    const pool = approvedList.length > 0 ? approvedList : members
+    let active = 0
+    for (const m of pool) {
+      const live = getUserPresence(m.id, m.is_online, m.last_seen_at)
+      if (isUserCurrentlyActive(live.is_online, live.last_seen_at)) {
+        active++
+      }
+    }
+    return {
+      totalMembers: pool.length,
+      activeMembers: active,
+      inactiveMembers: Math.max(0, pool.length - active),
+    }
+  }, [members, getUserPresence, tick])
 
   useEffect(() => {
     const q = searchParams.get('q') ?? ''
@@ -142,6 +176,63 @@ export default function Members() {
       {error && (
         <ToastBanner variant="error" message={error} onDismiss={() => setError(null)} />
       )}
+
+      {/* Member Presence Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        {/* Total Members */}
+        <div className="liquid-glass-card p-4 rounded-2xl flex items-center justify-between border border-white/10 hover:border-cyan-400/30 transition-all">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+              Total Members
+            </p>
+            <p className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums mt-0.5">
+              {totalMembers}
+            </p>
+            <p className="text-xs text-slate-400 mt-0.5 truncate">Approved directory accounts</p>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-400/30 flex items-center justify-center shrink-0 text-cyan-300 shadow-sm shadow-cyan-500/10">
+            <Users className="w-6 h-6" />
+          </div>
+        </div>
+
+        {/* Active Members */}
+        <div className="liquid-glass-card p-4 rounded-2xl flex items-center justify-between border border-emerald-500/30 bg-emerald-500/[0.04] hover:border-emerald-400/50 transition-all">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse ring-2 ring-emerald-950/40" />
+              <p className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">
+                Active Members
+              </p>
+            </div>
+            <p className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums mt-0.5">
+              {activeMembers}
+            </p>
+            <p className="text-xs text-emerald-400/90 mt-0.5 truncate">Active in last 5m</p>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-600/20 border border-emerald-400/30 flex items-center justify-center shrink-0 text-emerald-300 shadow-sm shadow-emerald-500/10">
+            <UserCheck className="w-6 h-6" />
+          </div>
+        </div>
+
+        {/* Inactive Members */}
+        <div className="liquid-glass-card p-4 rounded-2xl flex items-center justify-between border border-slate-500/20 hover:border-slate-400/40 transition-all">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-slate-400" />
+              <p className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Inactive Members
+              </p>
+            </div>
+            <p className="text-2xl sm:text-3xl font-bold text-white tracking-tight tabular-nums mt-0.5">
+              {inactiveMembers}
+            </p>
+            <p className="text-xs text-slate-400 mt-0.5 truncate">Idle or offline</p>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-slate-500/20 to-slate-700/20 border border-slate-400/30 flex items-center justify-center shrink-0 text-slate-300">
+            <UserX className="w-6 h-6" />
+          </div>
+        </div>
+      </div>
 
       {/* Search & Filter Controls */}
       <Card padding="sm">
