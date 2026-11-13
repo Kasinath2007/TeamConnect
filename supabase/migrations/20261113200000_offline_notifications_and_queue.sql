@@ -17,9 +17,6 @@ RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END; $$;
 CREATE OR REPLACE FUNCTION public.fn_trg_private_message_notify()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END; $$;
 
-CREATE OR REPLACE FUNCTION public.fn_trg_team_assignment_notify()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END; $$;
-
 -- 2. Enhanced Private Message Notification Trigger
 CREATE OR REPLACE FUNCTION public.trg_notify_private_message()
 RETURNS TRIGGER
@@ -139,7 +136,7 @@ DECLARE
   v_host_name text;
   v_time_str text;
 BEGIN
-  IF NEW.status = OLD.status AND NEW.scheduled_at IS NOT DISTINCT FROM OLD.scheduled_at THEN
+  IF NEW.status = OLD.status AND NEW.scheduled_start IS NOT DISTINCT FROM OLD.scheduled_start THEN
     RETURN NEW;
   END IF;
 
@@ -163,8 +160,8 @@ BEGIN
   ELSIF NEW.status = 'cancelled' AND OLD.status <> 'cancelled' THEN
     v_title := 'Meeting Cancelled: ' || NEW.title;
     v_body := 'The meeting "' || NEW.title || '" was cancelled by ' || v_host_name || '.';
-  ELSIF NEW.scheduled_at IS DISTINCT FROM OLD.scheduled_at AND NEW.status <> 'cancelled' THEN
-    v_time_str := to_char(NEW.scheduled_at, 'Mon DD, YYYY at HH24:MI');
+  ELSIF NEW.scheduled_start IS DISTINCT FROM OLD.scheduled_start AND NEW.status <> 'cancelled' THEN
+    v_time_str := to_char(NEW.scheduled_start, 'Mon DD, YYYY at HH24:MI');
     v_title := 'Meeting Rescheduled: ' || NEW.title;
     v_body := format('The meeting "%s" has been rescheduled to %s.', NEW.title, COALESCE(v_time_str, 'a new time'));
   ELSE
@@ -194,10 +191,53 @@ BEGIN
       'meeting_id', NEW.id,
       'room_name', NEW.room_name,
       'status', NEW.status,
-      'scheduled_at', NEW.scheduled_at
+      'scheduled_start', NEW.scheduled_start
     ),
     now()
   FROM unnest(v_recipients) AS u
+  ON CONFLICT (user_id, kind, reference_id) DO NOTHING;
+
+  RETURN NEW;
+END;
+$$;
+
+-- 5. Enhanced Team Assignment Trigger
+CREATE OR REPLACE FUNCTION public.fn_trg_team_assignment_notify()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_team_name text;
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.team_id IS NOT DISTINCT FROM OLD.team_id THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT name INTO v_team_name FROM public.teams WHERE id = NEW.team_id;
+
+  INSERT INTO public.in_app_notifications (
+    user_id,
+    kind,
+    title,
+    body,
+    link_path,
+    reference_id,
+    actor_id,
+    metadata,
+    created_at
+  ) VALUES (
+    NEW.user_id,
+    'team_update',
+    'Team Assignment Updated',
+    'You have been assigned to ' || COALESCE(v_team_name, 'a team') || '.',
+    '/teams/' || NEW.team_id::text,
+    'team_assign:' || NEW.team_id::text || ':' || NEW.user_id::text || ':' || extract(epoch from now())::bigint,
+    auth.uid(),
+    jsonb_build_object('team_id', NEW.team_id, 'team_name', v_team_name),
+    now()
+  )
   ON CONFLICT (user_id, kind, reference_id) DO NOTHING;
 
   RETURN NEW;
