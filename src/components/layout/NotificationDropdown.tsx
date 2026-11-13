@@ -274,7 +274,7 @@ export default function NotificationDropdown({
       }}
       className={`tc-notif-dropdown rounded-3xl p-4 border shadow-2xl backdrop-blur-2xl animate-modal-in transition-all ${
         isDark
-          ? 'bg-[#0c1020]/95 border-white/15 text-white shadow-[0_28px_70px_rgba(0,0,0,0.92)]'
+          ? 'bg-gradient-to-b from-[#17153a]/92 via-[#0e1232]/96 to-[#080b1e]/98 border-violet-500/30 text-white shadow-[0_28px_70px_rgba(0,0,0,0.92),0_0_40px_rgba(139,92,246,0.15)]'
           : 'bg-white/95 border-slate-200 text-slate-900 shadow-[0_24px_60px_rgba(15,23,42,0.18)]'
       }`}
     >
@@ -389,7 +389,7 @@ export default function NotificationDropdown({
       )}
 
       {/* Category Filter Tabs */}
-      <div className="mt-3 flex items-center gap-1 overflow-x-auto pb-1.5 scrollbar-thin scrollbar-thumb-white/20">
+      <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         {(
           [
             { id: 'all', label: 'All', count: categoryCounts.all, icon: null },
@@ -398,7 +398,7 @@ export default function NotificationDropdown({
             { id: 'event', label: 'Events', count: categoryCounts.event, icon: Calendar },
             { id: 'group_chat', label: 'Group Chat', count: categoryCounts.group_chat, icon: MessagesSquare },
             { id: 'private_chat', label: 'Private Chat', count: categoryCounts.private_chat, icon: MessageSquare },
-            { id: 'team_update', label: 'Updates', count: categoryCounts.team_update, icon: UsersRound },
+            { id: 'team_update', label: 'Team Updates', count: categoryCounts.team_update, icon: UsersRound },
           ] as const
         ).map((tab) => {
           const isActive = activeCategory === tab.id
@@ -408,14 +408,12 @@ export default function NotificationDropdown({
               key={tab.id}
               type="button"
               onClick={() => setActiveCategory(tab.id as FilterCategory)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all border ${
                 isActive
-                  ? isDark
-                    ? 'bg-white/20 text-white border border-white/30 shadow-sm'
-                    : 'bg-slate-900 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-violet-500/25 border-violet-400/40'
                   : isDark
-                  ? 'text-slate-300 hover:text-white hover:bg-white/10'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  ? 'bg-white/[0.06] text-slate-300 hover:text-white hover:bg-white/[0.12] border-white/10'
+                  : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 border-slate-200'
               }`}
             >
               {IconComponent && <IconComponent className="w-3 h-3" />}
@@ -424,11 +422,9 @@ export default function NotificationDropdown({
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                     isActive
-                      ? isDark
-                        ? 'bg-white/30 text-white'
-                        : 'bg-slate-700 text-white'
+                      ? 'bg-black/30 text-white'
                       : isDark
-                      ? 'bg-white/10 text-slate-300'
+                      ? 'bg-white/15 text-slate-300'
                       : 'bg-slate-200 text-slate-700'
                   }`}
                 >
@@ -446,11 +442,13 @@ export default function NotificationDropdown({
           <div className="text-center py-10 text-slate-400 dark:text-slate-400 space-y-1.5">
             <Bell className="w-8 h-8 mx-auto opacity-40 mb-1 text-slate-400 dark:text-slate-300" />
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-              No notifications in this view.
+              {notifications.length === 0 ? 'No notifications yet' : 'No notifications in this view.'}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
               {activeCategory === 'unread'
                 ? "You're all caught up! No unread notifications."
+                : notifications.length === 0
+                ? 'When meetings, events, messages, or team assignments occur, they will appear here.'
                 : 'Alerts, meetings, chats, and workspace events will appear here.'}
             </p>
           </div>

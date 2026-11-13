@@ -30,17 +30,17 @@ function applyThemeToDom(theme: ThemePreference) {
 }
 
 function getInitialTheme(): ThemePreference {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.getAttribute('data-theme')
-    if (attr === 'dark') return 'dark'
-  }
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY)
-    if (stored === 'dark' || stored === 'light') return stored
+    if (stored === 'light' || stored === 'dark') return stored
   } catch {
     // Ignore
   }
-  return 'light'
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.getAttribute('data-theme')
+    if (attr === 'light' || attr === 'dark') return attr
+  }
+  return 'dark'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
