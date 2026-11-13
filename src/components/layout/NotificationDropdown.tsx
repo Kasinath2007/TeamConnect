@@ -278,7 +278,7 @@ export default function NotificationDropdown({
       className={`tc-notif-dropdown rounded-3xl p-4 border shadow-2xl backdrop-blur-2xl animate-modal-in transition-all flex flex-col ${
         isDark
           ? 'bg-gradient-to-b from-[#17153a]/92 via-[#0e1232]/96 to-[#080b1e]/98 border-violet-500/30 text-white shadow-[0_28px_70px_rgba(0,0,0,0.92),0_0_40px_rgba(139,92,246,0.15)]'
-          : 'bg-gradient-to-b from-[#f8f6ff]/95 via-[#f0f4ff]/96 to-[#ebf2fe]/98 border-violet-400/35 text-slate-950 shadow-[0_24px_60px_-12px_rgba(99,102,241,0.22),0_0_35px_rgba(167,139,250,0.15)]'
+          : 'bg-gradient-to-b from-purple-100/90 via-indigo-100/85 to-blue-100/90 border-violet-400/40 text-slate-950 shadow-[0_24px_60px_-12px_rgba(99,102,241,0.25),0_0_35px_rgba(167,139,250,0.18)]'
       }`}
     >
       {/* Header */}
@@ -341,7 +341,7 @@ export default function NotificationDropdown({
 
       {/* Preferences accordion */}
       {showPrefs && (
-        <div className="my-2.5 p-3 rounded-2xl bg-violet-50/80 dark:bg-white/10 border border-violet-200/80 dark:border-white/15 space-y-2 text-xs text-slate-800 dark:text-slate-100 animate-fadeIn">
+        <div className="my-2.5 p-3 rounded-2xl bg-violet-200/45 dark:bg-white/10 border border-violet-300/60 dark:border-white/15 space-y-2 text-xs text-slate-900 dark:text-slate-100 animate-fadeIn">
           <p className="font-semibold text-slate-950 dark:text-white">Popup Preferences</p>
           {(
             [
@@ -376,7 +376,7 @@ export default function NotificationDropdown({
             onClose()
             navigate('/chat?tab=dm')
           }}
-          className="w-full mt-2.5 p-2.5 rounded-2xl bg-violet-100/80 dark:bg-sky-500/15 border border-violet-300/80 dark:border-sky-400/35 text-left flex items-center justify-between gap-2 hover:bg-violet-200/70 dark:hover:bg-sky-500/25 transition-colors"
+          className="w-full mt-2.5 p-2.5 rounded-2xl bg-violet-200/60 dark:bg-sky-500/15 border border-violet-400/50 dark:border-sky-400/35 text-left flex items-center justify-between gap-2 hover:bg-violet-200/80 dark:hover:bg-sky-500/25 transition-colors"
         >
           <span className="inline-flex items-center gap-2 text-xs font-semibold text-violet-950 dark:text-cyan-100">
             <MessageCircle className="w-4 h-4 text-violet-700 dark:text-cyan-300 shrink-0" />
@@ -411,12 +411,12 @@ export default function NotificationDropdown({
               key={tab.id}
               type="button"
               onClick={() => setActiveCategory(tab.id as FilterCategory)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all border ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
                 isActive
-                  ? 'bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-violet-500/25 border-violet-400/40'
+                  ? 'bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-violet-500/25 border-violet-400/40 font-bold'
                   : isDark
-                  ? 'bg-white/[0.06] text-slate-300 hover:text-white hover:bg-white/[0.12] border-white/10'
-                  : 'bg-white/80 text-violet-950 hover:bg-violet-100/80 hover:text-violet-900 border-violet-200/80 shadow-xs'
+                  ? 'bg-white/[0.06] text-slate-300 hover:text-white hover:bg-white/[0.12] border-white/10 font-medium'
+                  : 'bg-violet-200/50 text-violet-950 hover:bg-violet-200/80 hover:text-violet-900 border-violet-300/60 font-semibold shadow-2xs'
               }`}
             >
               {IconComponent && <IconComponent className="w-3 h-3" />}
@@ -428,7 +428,7 @@ export default function NotificationDropdown({
                       ? 'bg-black/30 text-white'
                       : isDark
                       ? 'bg-white/15 text-slate-300'
-                      : 'bg-violet-100 text-violet-900'
+                      : 'bg-violet-300/60 text-violet-950'
                   }`}
                 >
                   {tab.count}
@@ -502,10 +502,10 @@ export default function NotificationDropdown({
                   notif.is_read
                     ? isDark
                       ? 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.07]'
-                      : 'bg-white/60 border-violet-200/60 text-slate-700 hover:bg-white/90 shadow-2xs'
+                      : 'bg-violet-100/40 border-violet-300/35 text-slate-800 hover:bg-violet-100/65'
                     : isDark
                     ? 'bg-white/[0.09] border-cyan-400/40 text-white shadow-sm hover:bg-white/[0.14]'
-                    : 'bg-white/95 border-violet-300/80 text-slate-950 shadow-[0_4px_16px_rgba(139,92,246,0.12)] hover:bg-violet-50/80'
+                    : 'bg-gradient-to-r from-violet-200/70 via-purple-100/75 to-indigo-100/70 border-violet-400/60 text-slate-950 shadow-[0_4px_16px_rgba(124,58,237,0.14)] hover:from-violet-200/90 hover:to-indigo-100/90'
                 }`}
               >
                 <div className="flex items-start gap-3">

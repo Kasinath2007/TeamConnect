@@ -22,15 +22,13 @@ import { useAuth } from '../hooks/useAuth'
 import { Avatar } from '../components/ui'
 import CreateMeetingModal from '../components/meetings/CreateMeetingModal'
 import LiveKitMeetingRoom from '../components/meetings/LiveKitMeetingRoom'
+import { useActiveMeeting } from '../context/ActiveMeetingContext'
 import {
   fetchMeetings,
   fetchUserMeetingInvitations,
-  fetchMeetingByRoomName,
   startInstantMeeting,
-  getLiveKitToken,
   respondToMeetingInvitation,
   endMeetingRoom,
-  type LiveKitTokenResponse,
 } from '../services/meetings'
 import type { Meeting, MeetingInvitation } from '../types/database'
 
@@ -59,11 +57,15 @@ export default function Meetings() {
   const [startingInstant, setStartingInstant] = useState(false)
   const [copiedRoom, setCopiedRoom] = useState<string | null>(null)
 
-  // Active LiveKit Room state
-  const [activeRoomName, setActiveRoomName] = useState<string | null>(roomParam)
-  const [connectionInfo, setConnectionInfo] = useState<LiveKitTokenResponse | null>(null)
-  const [activeMeetingRecord, setActiveMeetingRecord] = useState<Meeting | null>(null)
-  const [connectingRoom, setConnectingRoom] = useState(false)
+  // Active LiveKit Room state from persistent ActiveMeetingContext
+  const {
+    activeRoomName,
+    connectionState,
+    isConnecting: meetingConnecting,
+    joinMeeting,
+    leaveMeeting,
+  } = useActiveMeeting()
+
   const [joinError, setJoinError] = useState<string | null>(null)
 
   // Load all meetings and invitations
@@ -102,57 +104,25 @@ export default function Meetings() {
   // Join a room when roomParam changes or join is clicked
   const handleJoinRoom = useCallback(
     async (roomName: string, meetingRecord?: Meeting | null) => {
-      if (!user?.id) return
-      setJoinError(null)
-      setConnectingRoom(true)
-      setActiveRoomName(roomName)
       setSearchParams({ room: roomName })
-
-      try {
-        const tokenRes = await getLiveKitToken({
-          roomName,
-          meetingId: meetingRecord?.id,
-        })
-
-        if (tokenRes.waiting) {
-          setJoinError(tokenRes.message || 'You are in the waiting room.')
-          setConnectingRoom(false)
-          return
-        }
-
-        let record = meetingRecord || tokenRes.meeting || null
-        if (!record) {
-          record = await fetchMeetingByRoomName(roomName)
-        }
-
-        setConnectionInfo(tokenRes)
-        setActiveMeetingRecord(record)
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err)
-        setJoinError(msg)
-      } finally {
-        setConnectingRoom(false)
-      }
+      await joinMeeting(roomName, meetingRecord)
     },
-    [setSearchParams, user?.id],
+    [joinMeeting, setSearchParams],
   )
 
   // Handle URL room param on mount
   useEffect(() => {
-    if (roomParam && !connectionInfo && !connectingRoom) {
+    if (roomParam && activeRoomName !== roomParam && connectionState === 'idle') {
       void handleJoinRoom(roomParam)
     }
-  }, [handleJoinRoom, roomParam, connectionInfo, connectingRoom])
+  }, [handleJoinRoom, roomParam, activeRoomName, connectionState])
 
   // Leave active meeting room
   const handleLeaveRoom = useCallback(() => {
-    setActiveRoomName(null)
-    setConnectionInfo(null)
-    setActiveMeetingRecord(null)
-    setJoinError(null)
+    leaveMeeting()
     setSearchParams({})
     void loadMeetingsData()
-  }, [loadMeetingsData, setSearchParams])
+  }, [leaveMeeting, loadMeetingsData, setSearchParams])
 
   // Start instant meeting
   const handleStartInstant = async () => {
@@ -208,14 +178,8 @@ export default function Meetings() {
   const filteredHistory = useMemo(() => filterList(historyMeetings), [filterList, historyMeetings])
 
   // If in an active connected LiveKit meeting, render full meeting room UI
-  if (connectionInfo && activeRoomName) {
-    return (
-      <LiveKitMeetingRoom
-        connectionInfo={connectionInfo}
-        meeting={activeMeetingRecord}
-        onLeave={handleLeaveRoom}
-      />
-    )
+  if (activeRoomName && (connectionState === 'connected' || connectionState === 'reconnecting' || meetingConnecting)) {
+    return <LiveKitMeetingRoom onLeave={handleLeaveRoom} />
   }
 
   return (
@@ -371,10 +335,10 @@ export default function Meetings() {
             />
             <button
               type="submit"
-              disabled={!quickRoomCode.trim() || connectingRoom}
+              disabled={!quickRoomCode.trim() || meetingConnecting}
               className="w-full py-2 rounded-xl text-xs font-bold bg-blue-500/25 hover:bg-blue-500/35 border border-blue-400/40 text-blue-200 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40"
             >
-              <span>{connectingRoom ? 'Connecting...' : 'Join Meeting'}</span>
+              <span>{meetingConnecting ? 'Connecting...' : 'Join Meeting'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </button>
           </form>
@@ -842,8 +806,8 @@ function MeetingCard({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-        {!isEnded ? (
+      {!isEnded && (
+        <div className="flex items-center gap-2 pt-2 border-t border-white/10">
           <button
             type="button"
             onClick={onJoin}
@@ -856,27 +820,19 @@ function MeetingCard({
             <Video className="w-3.5 h-3.5" />
             <span>{isLive ? 'Join Live Room' : 'Enter Meeting'}</span>
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onJoin}
-            className="flex-1 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 transition-colors"
-          >
-            View Room Summary
-          </button>
-        )}
 
-        {isHost && isLive && (
-          <button
-            type="button"
-            onClick={handleEnd}
-            title="End meeting for all"
-            className="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
+          {isHost && isLive && (
+            <button
+              type="button"
+              onClick={handleEnd}
+              title="End meeting for all"
+              className="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

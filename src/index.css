@@ -777,15 +777,15 @@ html[data-theme='dark'] body {
 html[data-theme='light'] .tc-notif-dropdown {
   background: linear-gradient(
     155deg,
-    rgba(248, 246, 255, 0.95) 0%,
-    rgba(240, 243, 255, 0.96) 50%,
-    rgba(235, 242, 254, 0.97) 100%
+    rgba(237, 233, 254, 0.90) 0%,
+    rgba(224, 231, 255, 0.88) 50%,
+    rgba(219, 234, 254, 0.90) 100%
   ) !important;
-  border-color: rgba(139, 92, 246, 0.28) !important;
+  border-color: rgba(139, 92, 246, 0.35) !important;
   box-shadow:
-    0 24px 60px -15px rgba(79, 70, 229, 0.16),
-    0 0 35px rgba(167, 139, 250, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+    0 24px 60px -15px rgba(79, 70, 229, 0.22),
+    0 0 35px rgba(167, 139, 250, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.75) !important;
   color: #0f172a !important;
 }
 
@@ -793,9 +793,9 @@ html[data-theme='light'] .tc-notif-dropdown {
   html[data-theme='light'] .tc-notif-dropdown {
     background: linear-gradient(
       155deg,
-      rgba(248, 246, 255, 0.92) 0%,
-      rgba(240, 243, 255, 0.94) 50%,
-      rgba(235, 242, 254, 0.96) 100%
+      rgba(237, 233, 254, 0.86) 0%,
+      rgba(224, 231, 255, 0.84) 50%,
+      rgba(219, 234, 254, 0.86) 100%
     ) !important;
     backdrop-filter: blur(30px) saturate(180%);
     -webkit-backdrop-filter: blur(30px) saturate(180%);

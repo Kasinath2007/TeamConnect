@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import {
   Camera,
   CameraOff,
@@ -25,134 +25,68 @@ import {
   Pin,
   PinOff,
 } from 'lucide-react'
-import {
-  Room,
-  RoomEvent,
-  Track,
-  type RemoteParticipant,
-  type RemoteTrackPublication,
-  type LocalTrackPublication,
-  type Participant,
-} from 'livekit-client'
+import { Track } from 'livekit-client'
 import { useAuth } from '../../hooks/useAuth'
 import { Avatar } from '../ui'
-import {
-  endMeetingRoom,
-  kickParticipant,
-  sendMeetingMessage,
-  fetchMeetingMessages,
-  toggleMeetingLock,
-  type LiveKitTokenResponse,
-} from '../../services/meetings'
-import type { Meeting } from '../../types/database'
+import { useActiveMeeting } from '../../context/ActiveMeetingContext'
 
 interface LiveKitMeetingRoomProps {
-  connectionInfo: LiveKitTokenResponse
-  meeting: Meeting | null
-  onLeave: () => void
-}
-
-interface TrackInfo {
-  participantIdentity: string
-  participantName: string
-  participantMemberId: string
-  avatarUrl: string | null
-  track: Track
-  publication: RemoteTrackPublication | LocalTrackPublication
-  isLocal: boolean
-  source: Track.Source
-}
-
-interface ChatMessage {
-  id: string
-  senderId: string
-  senderName: string
-  senderMemberId: string
-  avatarUrl: string | null
-  content: string
-  timestamp: string
-}
-
-interface ReactionItem {
-  id: string
-  participantIdentity: string
-  emoji: string
+  onLeave?: () => void
 }
 
 const REACTION_OPTIONS = ['👍', '❤️', '👏', '🎉', '😂', '💡', '🔥', '🚀']
 
-export default function LiveKitMeetingRoom({
-  connectionInfo,
-  meeting,
-  onLeave,
-}: LiveKitMeetingRoomProps) {
+export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps) {
   const { user } = useAuth()
+  const {
+    activeMeeting,
+    activeRoomName,
+    connectionState,
+    isConnecting,
+    connectionError,
+    isMicEnabled,
+    isCameraEnabled,
+    isScreenSharing,
+    participants,
+    tracks,
+    activeSpeakerIds,
+    chatMessages,
+    unreadChatCount,
+    isHandRaised,
+    raisedHands,
+    activeReactions,
+    isHost,
+    isLocked,
+    leaveMeeting,
+    endMeetingForAll,
+    toggleMic,
+    toggleCamera,
+    toggleScreenShare,
+    sendChatMessage,
+    clearUnreadChatCount,
+    toggleHandRaise,
+    sendReaction,
+    toggleLock,
+    kickParticipant,
+    muteAllParticipants,
+  } = useActiveMeeting()
+
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const chatBottomRef = useRef<HTMLDivElement | null>(null)
 
-  // Room & Connection lifecycle refs
-  const roomRef = useRef<Room | null>(null)
-  const onLeaveRef = useRef(onLeave)
-  useEffect(() => {
-    onLeaveRef.current = onLeave
-  }, [onLeave])
-
-  const [room, setRoom] = useState<Room | null>(null)
-  const [connecting, setConnecting] = useState(true)
-  const [connectionState, setConnectionState] = useState<'connecting' | 'connected' | 'reconnecting' | 'disconnected'>('connecting')
-  const [connectionError, setConnectionError] = useState<string | null>(null)
-
-  // Media state
-  const [isMicEnabled, setIsMicEnabled] = useState(true)
-  const [isCameraEnabled, setIsCameraEnabled] = useState(true)
-  const [isScreenSharing, setIsScreenSharing] = useState(false)
-  const isCameraEnabledRef = useRef(isCameraEnabled)
-  useEffect(() => {
-    isCameraEnabledRef.current = isCameraEnabled
-  }, [isCameraEnabled])
-
-  // View & UI controls
+  // Layout mode: 'grid' vs 'speaker'
   const [layoutMode, setLayoutMode] = useState<'grid' | 'speaker'>('grid')
   const [pinnedParticipantId, setPinnedParticipantId] = useState<string | null>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [showReactionsMenu, setShowReactionsMenu] = useState(false)
-  const [activeReactions, setActiveReactions] = useState<ReactionItem[]>([])
-  const [isHandRaised, setIsHandRaised] = useState(false)
-  const [raisedHands, setRaisedHands] = useState<Record<string, { name: string; timestamp: number }>>({})
 
-  // Track map & participants
-  const [tracks, setTracks] = useState<TrackInfo[]>([])
-  const [participants, setParticipants] = useState<Participant[]>([])
-  const [activeSpeakerIds, setActiveSpeakerIds] = useState<string[]>([])
-
-  // Drawer states
+  // Drawers
   const [showChat, setShowChat] = useState(false)
   const [showParticipants, setShowParticipants] = useState(false)
   const [showHostControls, setShowHostControls] = useState(false)
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
+  const [showReactionsMenu, setShowReactionsMenu] = useState(false)
   const [messageInput, setMessageInput] = useState('')
-  const [unreadChatCount, setUnreadChatCount] = useState(0)
 
-  // Meeting lock
-  const [isLocked, setIsLocked] = useState(Boolean(meeting?.is_locked))
-
-  const chatBottomRef = useRef<HTMLDivElement | null>(null)
-
-  const isHost = Boolean(connectionInfo.isHost)
-  const roomName = connectionInfo.roomName || meeting?.room_name || 'Meeting'
-
-  // Helper to extract metadata from participant
-  const getParticipantMeta = useCallback((p: Participant) => {
-    try {
-      if (p.metadata) {
-        return JSON.parse(p.metadata) as { member_id?: string; avatar_url?: string; is_host?: boolean }
-      }
-    } catch {
-      // Ignore
-    }
-    return {}
-  }, [])
-
-  // Fullscreen state listener
+  // Fullscreen toggle & listener
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement))
@@ -172,255 +106,16 @@ export default function LiveKitMeetingRoom({
         await containerRef.current.requestFullscreen()
       }
     } catch {
-      // Non-fatal if browser blocks fullscreen
+      // Non-fatal
     }
   }, [])
 
-  // Handle visibility & tab switching: do NOT disconnect, resume video tags, ensure local tracks active
+  // Clear unread count when opening chat
   useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        // Resume any paused video elements
-        const videos = document.querySelectorAll<HTMLVideoElement>('video')
-        videos.forEach((v) => {
-          if (v.paused) {
-            v.play().catch(() => {})
-          }
-        })
-
-        // Re-verify local camera publication if it was supposed to be enabled
-        const activeRoom = roomRef.current
-        if (activeRoom && isCameraEnabledRef.current) {
-          const camPub = activeRoom.localParticipant.getTrackPublication(Track.Source.Camera)
-          if (camPub && camPub.isMuted) {
-            camPub.unmute?.().catch?.(() => {})
-          }
-        }
-      }
+    if (showChat) {
+      clearUnreadChatCount()
     }
-
-    document.addEventListener('visibilitychange', handleVisibility)
-    window.addEventListener('focus', handleVisibility)
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility)
-      window.removeEventListener('focus', handleVisibility)
-    }
-  }, [])
-
-  // 1. Initialize and connect LiveKit Room (STABLE LIFECYCLE: depend ONLY on token & URL)
-  useEffect(() => {
-    if (!connectionInfo.token || !connectionInfo.url) {
-      setConnectionError('Missing LiveKit credentials or token')
-      setConnecting(false)
-      return
-    }
-
-    let isSubscribed = true
-
-    // Note: adaptiveStream: false is critical to prevent pausing video tracks when browser tabs lose focus
-    const currentRoom = new Room({
-      adaptiveStream: false,
-      dynacast: true,
-      audioCaptureDefaults: {
-        autoGainControl: true,
-        echoCancellation: true,
-        noiseSuppression: true,
-      },
-      videoCaptureDefaults: {
-        resolution: { width: 1280, height: 720, frameRate: 30 },
-      },
-    })
-
-    roomRef.current = currentRoom
-
-    const updateAllTracks = () => {
-      if (!isSubscribed) return
-      const trackList: TrackInfo[] = []
-
-      // Local tracks
-      currentRoom.localParticipant.trackPublications.forEach((pub) => {
-        if (pub.track) {
-          const meta = getParticipantMeta(currentRoom.localParticipant)
-          trackList.push({
-            participantIdentity: currentRoom.localParticipant.identity,
-            participantName: currentRoom.localParticipant.name || 'You',
-            participantMemberId: meta.member_id || '',
-            avatarUrl: meta.avatar_url || null,
-            track: pub.track,
-            publication: pub,
-            isLocal: true,
-            source: pub.source,
-          })
-        }
-      })
-
-      // Remote tracks
-      currentRoom.remoteParticipants.forEach((p) => {
-        const meta = getParticipantMeta(p)
-        p.trackPublications.forEach((pub) => {
-          if (pub.track && pub.isSubscribed) {
-            trackList.push({
-              participantIdentity: p.identity,
-              participantName: p.name || 'Participant',
-              participantMemberId: meta.member_id || '',
-              avatarUrl: meta.avatar_url || null,
-              track: pub.track,
-              publication: pub,
-              isLocal: false,
-              source: pub.source,
-            })
-          }
-        })
-      })
-
-      setTracks(trackList)
-      setParticipants([currentRoom.localParticipant, ...Array.from(currentRoom.remoteParticipants.values())])
-    }
-
-    // Set up listeners
-    currentRoom
-      .on(RoomEvent.Connected, () => {
-        if (!isSubscribed) return
-        setConnecting(false)
-        setConnectionState('connected')
-        setRoom(currentRoom)
-        updateAllTracks()
-
-        // Enable camera & mic by default
-        void currentRoom.localParticipant.setMicrophoneEnabled(true).catch(() => setIsMicEnabled(false))
-        void currentRoom.localParticipant.setCameraEnabled(true).catch(() => setIsCameraEnabled(false))
-      })
-      .on(RoomEvent.Reconnecting, () => {
-        if (isSubscribed) setConnectionState('reconnecting')
-      })
-      .on(RoomEvent.Reconnected, () => {
-        if (isSubscribed) {
-          setConnectionState('connected')
-          updateAllTracks()
-        }
-      })
-      .on(RoomEvent.Disconnected, () => {
-        if (isSubscribed) {
-          setConnectionState('disconnected')
-          onLeaveRef.current()
-        }
-      })
-      .on(RoomEvent.TrackSubscribed, (track: Track) => {
-        // Automatically attach remote audio tracks
-        if (track.kind === Track.Kind.Audio) {
-          const audioElement = track.attach()
-          audioElement.style.display = 'none'
-          document.body.appendChild(audioElement)
-        }
-        updateAllTracks()
-      })
-      .on(RoomEvent.TrackUnsubscribed, (track: Track) => {
-        track.detach()
-        updateAllTracks()
-      })
-      .on(RoomEvent.LocalTrackPublished, updateAllTracks)
-      .on(RoomEvent.LocalTrackUnpublished, updateAllTracks)
-      .on(RoomEvent.ParticipantConnected, updateAllTracks)
-      .on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
-        updateAllTracks()
-        // Clean up raised hands if participant left
-        setRaisedHands((prev) => {
-          if (!prev[participant.identity]) return prev
-          const next = { ...prev }
-          delete next[participant.identity]
-          return next
-        })
-      })
-      .on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
-        if (isSubscribed) {
-          setActiveSpeakerIds(speakers.map((s) => s.identity))
-        }
-      })
-      .on(RoomEvent.DataReceived, (payload: Uint8Array, participant?: RemoteParticipant) => {
-        try {
-          const str = new TextDecoder().decode(payload)
-          const data = JSON.parse(str)
-
-          if (data.type === 'chat') {
-            const newMsg: ChatMessage = {
-              id: data.id || Math.random().toString(),
-              senderId: participant?.identity || data.senderId,
-              senderName: participant?.name || data.senderName || 'Member',
-              senderMemberId: data.senderMemberId || '',
-              avatarUrl: data.avatarUrl || null,
-              content: data.content,
-              timestamp: data.timestamp || new Date().toISOString(),
-            }
-            setChatMessages((prev) => [...prev, newMsg])
-            setUnreadChatCount((c) => c + 1)
-          } else if (data.type === 'reaction') {
-            const reactionId = Math.random().toString(36).substring(2, 9)
-            const identity = participant?.identity || data.senderId
-            setActiveReactions((prev) => [...prev, { id: reactionId, participantIdentity: identity, emoji: data.emoji }])
-            setTimeout(() => {
-              setActiveReactions((prev) => prev.filter((r) => r.id !== reactionId))
-            }, 3500)
-          } else if (data.type === 'hand_raise') {
-            const identity = participant?.identity || data.senderId
-            if (data.raised) {
-              setRaisedHands((prev) => ({
-                ...prev,
-                [identity]: { name: participant?.name || data.name || 'Member', timestamp: Date.now() },
-              }))
-            } else {
-              setRaisedHands((prev) => {
-                const next = { ...prev }
-                delete next[identity]
-                return next
-              })
-            }
-          } else if (data.type === 'host_mute_all') {
-            // Mute local mic if not host
-            if (!connectionInfo.isHost) {
-              void currentRoom.localParticipant.setMicrophoneEnabled(false)
-              setIsMicEnabled(false)
-            }
-          }
-        } catch {
-          // Ignore non-json data
-        }
-      })
-
-    // Connect to LiveKit room
-    currentRoom
-      .connect(connectionInfo.url, connectionInfo.token)
-      .catch((err: unknown) => {
-        if (!isSubscribed) return
-        const msg = err instanceof Error ? err.message : String(err)
-        setConnectionError(`Could not connect to LiveKit meeting: ${msg}`)
-        setConnecting(false)
-      })
-
-    // Load initial chat history if meeting ID exists
-    if (meeting?.id) {
-      void fetchMeetingMessages(meeting.id).then((msgs) => {
-        if (!isSubscribed) return
-        setChatMessages(
-          msgs.map((m) => ({
-            id: m.id,
-            senderId: m.sender_id,
-            senderName: m.sender?.full_name || m.sender?.display_name || 'Member',
-            senderMemberId: m.sender?.member_id || '',
-            avatarUrl: m.sender?.avatar_url || null,
-            content: m.content,
-            timestamp: m.created_at,
-          })),
-        )
-      })
-    }
-
-    return () => {
-      isSubscribed = false
-      roomRef.current = null
-      currentRoom.disconnect()
-    }
-  }, [connectionInfo.token, connectionInfo.url, getParticipantMeta, meeting?.id, connectionInfo.isHost])
+  }, [clearUnreadChatCount, showChat])
 
   // Scroll chat to bottom
   useEffect(() => {
@@ -429,184 +124,23 @@ export default function LiveKitMeetingRoom({
     }
   }, [chatMessages, showChat])
 
-  // Clear unread chat badge when opening chat drawer
-  useEffect(() => {
-    if (showChat) {
-      setUnreadChatCount(0)
-    }
-  }, [showChat])
-
-  // Toggle Microphone
-  const toggleMic = async () => {
-    if (!room) return
-    const nextState = !isMicEnabled
-    try {
-      await room.localParticipant.setMicrophoneEnabled(nextState)
-      setIsMicEnabled(nextState)
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  // Toggle Camera
-  const toggleCamera = async () => {
-    if (!room) return
-    const nextState = !isCameraEnabled
-    try {
-      await room.localParticipant.setCameraEnabled(nextState)
-      setIsCameraEnabled(nextState)
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  // Toggle Screen Share
-  const toggleScreenShare = async () => {
-    if (!room) return
-    const nextState = !isScreenSharing
-    try {
-      await room.localParticipant.setScreenShareEnabled(nextState)
-      setIsScreenSharing(nextState)
-    } catch {
-      // User cancelled browser picker or error
-      setIsScreenSharing(false)
-    }
-  }
-
-  // Toggle Hand Raise (✋)
-  const toggleHandRaise = async () => {
-    if (!room || !user) return
-    const next = !isHandRaised
-    setIsHandRaised(next)
-
-    if (next) {
-      setRaisedHands((prev) => ({
-        ...prev,
-        [room.localParticipant.identity]: { name: 'You', timestamp: Date.now() },
-      }))
-    } else {
-      setRaisedHands((prev) => {
-        const copy = { ...prev }
-        delete copy[room.localParticipant.identity]
-        return copy
-      })
-    }
-
-    try {
-      const payload = new TextEncoder().encode(
-        JSON.stringify({
-          type: 'hand_raise',
-          senderId: room.localParticipant.identity,
-          name: room.localParticipant.name || 'You',
-          raised: next,
-        }),
-      )
-      await room.localParticipant.publishData(payload, { reliable: true })
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  // Send Floating Emoji Reaction
-  const handleSendReaction = async (emoji: string) => {
-    if (!room || !user) return
-    setShowReactionsMenu(false)
-
-    const reactionId = Math.random().toString(36).substring(2, 9)
-    setActiveReactions((prev) => [
-      ...prev,
-      { id: reactionId, participantIdentity: room.localParticipant.identity, emoji },
-    ])
-    setTimeout(() => {
-      setActiveReactions((prev) => prev.filter((r) => r.id !== reactionId))
-    }, 3500)
-
-    try {
-      const payload = new TextEncoder().encode(
-        JSON.stringify({
-          type: 'reaction',
-          senderId: room.localParticipant.identity,
-          emoji,
-        }),
-      )
-      await room.localParticipant.publishData(payload, { reliable: false })
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  // Host Control: Mute All Participants
-  const handleHostMuteAll = async () => {
-    if (!room || !isHost) return
-    if (!window.confirm('Mute microphone for all participants?')) return
-
-    try {
-      const payload = new TextEncoder().encode(JSON.stringify({ type: 'host_mute_all' }))
-      await room.localParticipant.publishData(payload, { reliable: true })
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  // Send in-meeting chat message
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!messageInput.trim() || !room || !user) return
-
+    if (!messageInput.trim()) return
     const content = messageInput.trim()
     setMessageInput('')
-
-    const meta = getParticipantMeta(room.localParticipant)
-    const msgObj: ChatMessage = {
-      id: Math.random().toString(36).substring(2, 9),
-      senderId: user.id,
-      senderName: room.localParticipant.name || 'You',
-      senderMemberId: meta.member_id || '',
-      avatarUrl: meta.avatar_url || null,
-      content,
-      timestamp: new Date().toISOString(),
-    }
-
-    // 1. Add locally
-    setChatMessages((prev) => [...prev, msgObj])
-
-    // 2. Broadcast via LiveKit Data Channel
-    try {
-      const payload = new TextEncoder().encode(JSON.stringify({ type: 'chat', ...msgObj }))
-      await room.localParticipant.publishData(payload, { reliable: true })
-    } catch {
-      // Non-fatal
-    }
-
-    // 3. Persist to Supabase if meeting ID exists
-    if (meeting?.id) {
-      void sendMeetingMessage(meeting.id, user.id, content)
-    }
+    await sendChatMessage(content)
   }
 
-  // Host Controls: End Meeting for Everyone
-  const handleEndMeetingForAll = async () => {
+  const handleLeave = () => {
+    leaveMeeting()
+    if (onLeave) onLeave()
+  }
+
+  const handleEndForAll = async () => {
     if (!window.confirm('Are you sure you want to end this meeting for all participants?')) return
-    if (meeting?.id) {
-      await endMeetingRoom(meeting.id, roomName)
-    }
-    room?.disconnect()
-    onLeave()
-  }
-
-  // Host Controls: Kick Participant
-  const handleKickParticipant = async (identity: string) => {
-    if (!window.confirm('Remove this participant from the meeting?')) return
-    await kickParticipant(roomName, identity)
-  }
-
-  // Host Controls: Toggle Room Lock
-  const handleToggleLock = async () => {
-    const next = !isLocked
-    setIsLocked(next)
-    if (meeting?.id) {
-      await toggleMeetingLock(meeting.id, next)
-    }
+    await endMeetingForAll()
+    if (onLeave) onLeave()
   }
 
   // Separate screen shares and camera video tracks
@@ -629,7 +163,7 @@ export default function LiveKitMeetingRoom({
     return videoTracks[0] || null
   }, [screenShareTracks, pinnedParticipantId, videoTracks, activeSpeakerIds])
 
-  if (connecting) {
+  if (isConnecting) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-8 text-center">
         <div className="w-16 h-16 rounded-full border-4 border-violet-500/20 border-t-violet-500 animate-spin mb-4" />
@@ -651,7 +185,7 @@ export default function LiveKitMeetingRoom({
         <p className="text-xs text-rose-500 mt-1 mb-6">{connectionError}</p>
         <button
           type="button"
-          onClick={onLeave}
+          onClick={handleLeave}
           className="px-5 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white transition-colors"
         >
           Return to Meetings Hub
@@ -676,7 +210,7 @@ export default function LiveKitMeetingRoom({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-sm sm:text-base font-bold text-white truncate">
-                {meeting?.title || 'Team Video Meeting'}
+                {activeMeeting?.title || 'Team Video Meeting'}
               </h2>
               <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">
                 <span className="w-1.5 h-1.5 rounded-full bg-white" />
@@ -714,7 +248,7 @@ export default function LiveKitMeetingRoom({
               )}
             </div>
             <p className="text-[11px] text-slate-400 truncate font-mono">
-              Room ID: {roomName} • {participants.length} connected
+              Room ID: {activeRoomName} • {participants.length} connected
             </p>
           </div>
         </div>
@@ -1112,9 +646,7 @@ export default function LiveKitMeetingRoom({
 
             <div className="flex-1 p-3 overflow-y-auto space-y-2">
               {participants.map((p) => {
-                const meta = getParticipantMeta(p)
                 const isLocal = p.identity === user?.id
-                const isParticipantHost = Boolean(meta.is_host)
                 const hasHandRaised = Boolean(raisedHands[p.identity])
 
                 return (
@@ -1125,7 +657,6 @@ export default function LiveKitMeetingRoom({
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar
                         name={p.name || 'Member'}
-                        src={meta.avatar_url ?? undefined}
                         size="xs"
                       />
                       <div className="truncate">
@@ -1139,18 +670,6 @@ export default function LiveKitMeetingRoom({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          {meta.member_id && (
-                            <span className="text-[10px] text-cyan-300 font-mono">
-                              {meta.member_id}
-                            </span>
-                          )}
-                          {isParticipantHost && (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-violet-500/30 text-violet-300 font-bold">
-                              Host
-                            </span>
-                          )}
-                        </div>
                       </div>
                     </div>
 
@@ -1158,7 +677,7 @@ export default function LiveKitMeetingRoom({
                     {isHost && !isLocal && (
                       <button
                         type="button"
-                        onClick={() => void handleKickParticipant(p.identity)}
+                        onClick={() => void kickParticipant(p.identity)}
                         title="Remove participant"
                         className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20 transition-colors"
                       >
@@ -1198,7 +717,7 @@ export default function LiveKitMeetingRoom({
                 </div>
                 <button
                   type="button"
-                  onClick={handleHostMuteAll}
+                  onClick={muteAllParticipants}
                   className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white transition-all flex items-center gap-1.5"
                 >
                   <VolumeX className="w-3.5 h-3.5" />
@@ -1214,7 +733,7 @@ export default function LiveKitMeetingRoom({
                 </div>
                 <button
                   type="button"
-                  onClick={handleToggleLock}
+                  onClick={toggleLock}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                     isLocked
                       ? 'bg-amber-500 text-black'
@@ -1233,7 +752,7 @@ export default function LiveKitMeetingRoom({
                 </p>
                 <button
                   type="button"
-                  onClick={handleEndMeetingForAll}
+                  onClick={handleEndForAll}
                   className="w-full py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition-colors"
                 >
                   End Meeting For All
@@ -1251,7 +770,10 @@ export default function LiveKitMeetingRoom({
             <button
               key={emoji}
               type="button"
-              onClick={() => handleSendReaction(emoji)}
+              onClick={() => {
+                void sendReaction(emoji)
+                setShowReactionsMenu(false)
+              }}
               className="w-10 h-10 rounded-xl hover:bg-white/15 text-xl flex items-center justify-center transition-transform hover:scale-125"
             >
               {emoji}
@@ -1265,7 +787,7 @@ export default function LiveKitMeetingRoom({
         {/* Microphone Toggle */}
         <button
           type="button"
-          onClick={toggleMic}
+          onClick={() => void toggleMic()}
           className={`p-3 rounded-2xl border transition-all ${
             isMicEnabled
               ? 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
@@ -1279,7 +801,7 @@ export default function LiveKitMeetingRoom({
         {/* Camera Toggle */}
         <button
           type="button"
-          onClick={toggleCamera}
+          onClick={() => void toggleCamera()}
           className={`p-3 rounded-2xl border transition-all ${
             isCameraEnabled
               ? 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
@@ -1293,7 +815,7 @@ export default function LiveKitMeetingRoom({
         {/* Screen Share Toggle */}
         <button
           type="button"
-          onClick={toggleScreenShare}
+          onClick={() => void toggleScreenShare()}
           className={`p-3 rounded-2xl border transition-all ${
             isScreenSharing
               ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)]'
@@ -1307,7 +829,7 @@ export default function LiveKitMeetingRoom({
         {/* Hand Raise Toggle (✋) */}
         <button
           type="button"
-          onClick={toggleHandRaise}
+          onClick={() => void toggleHandRaise()}
           className={`p-3 rounded-2xl border transition-all ${
             isHandRaised
               ? 'bg-amber-500/30 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.4)]'
@@ -1335,7 +857,7 @@ export default function LiveKitMeetingRoom({
         {/* Leave Meeting (Red button) */}
         <button
           type="button"
-          onClick={onLeave}
+          onClick={handleLeave}
           className="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-rose-600/30 transition-all ml-1 sm:ml-2"
         >
           <PhoneOff className="w-4 h-4" />
@@ -1369,7 +891,6 @@ function VideoRenderer({
 
     tryPlay()
 
-    // Listen to visibility changes and focus to resume if paused by browser backgrounding
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         tryPlay()

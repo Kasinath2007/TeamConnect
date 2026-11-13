@@ -128,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roleError, setRoleError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const activeUserIdRef = useRef<string | null>(null)
+  const isSigningInRef = useRef(false)
 
   const syncAccountForSession = useCallback(async (nextSession: Session | null) => {
     const nextUserId = nextSession?.user?.id ?? null
@@ -218,7 +219,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (event === 'SIGNED_IN') {
         const nextUserId = nextSession.user.id
-        if (activeUserIdRef.current === nextUserId) {
+        if (activeUserIdRef.current === nextUserId || isSigningInRef.current) {
+          activeUserIdRef.current = nextUserId
           setSession(nextSession)
           return
         }
@@ -239,114 +241,124 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInAdmin = useCallback(
     async (email: string, password: string): Promise<SignInResult> => {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      })
+      isSigningInRef.current = true
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
 
-      if (error || !data.user || !data.session) {
-        return {
-          role: null,
-          error: error?.message ?? 'Invalid email or password.',
+        if (error || !data.user || !data.session) {
+          return {
+            role: null,
+            error: error?.message ?? 'Invalid email or password.',
+          }
         }
-      }
 
-      const accountResult = await fetchRoleAndProfile(data.user.id)
-      if (accountResult.role !== 'admin') {
-        await supabase.auth.signOut()
-        activeUserIdRef.current = null
-        setSession(null)
-        setProfile(null)
-        setAvatarUrl(null)
-        setRole(null)
+        const accountResult = await fetchRoleAndProfile(data.user.id)
+        if (accountResult.role !== 'admin') {
+          await supabase.auth.signOut()
+          activeUserIdRef.current = null
+          setSession(null)
+          setProfile(null)
+          setAvatarUrl(null)
+          setRole(null)
+          setRoleError(null)
+          setLoading(false)
+
+          return {
+            role: null,
+            error:
+              accountResult.error ??
+              'Only authorized administrators can sign in here. Please use Member Login.',
+          }
+        }
+
+        activeUserIdRef.current = data.user.id
+        setSession(data.session)
+        setRole(accountResult.role)
+        setProfile(accountResult.profile)
+        setAvatarUrl(accountResult.avatarUrl)
         setRoleError(null)
         setLoading(false)
 
-        return {
-          role: null,
-          error:
-            accountResult.error ??
-            'Only authorized administrators can sign in here. Please use Member Login.',
-        }
-      }
-
-      activeUserIdRef.current = data.user.id
-      setSession(data.session)
-      setRole(accountResult.role)
-      setProfile(accountResult.profile)
-      setAvatarUrl(accountResult.avatarUrl)
-      setRoleError(null)
-      setLoading(false)
-
-      // Record verified admin login using authenticated JWT via Edge Function (server timestamp)
-      try {
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-        const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-        const res = await fetch(`${supabaseUrl}/functions/v1/record-login`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: publishableKey,
-            Authorization: `Bearer ${data.session.access_token}`,
-          },
-          body: JSON.stringify({ loginMethod: 'admin_email' }),
-        })
-        if (!res.ok) {
-          await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
-        }
-      } catch {
+        // Record verified admin login using authenticated JWT via Edge Function (server timestamp)
         try {
-          await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
+          const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+          const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+          const res = await fetch(`${supabaseUrl}/functions/v1/record-login`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: publishableKey,
+              Authorization: `Bearer ${data.session.access_token}`,
+            },
+            body: JSON.stringify({ loginMethod: 'admin_email' }),
+          })
+          if (!res.ok) {
+            await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
+          }
         } catch {
-          // Non-fatal: login itself succeeded
+          try {
+            await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
+          } catch {
+            // Non-fatal: login itself succeeded
+          }
         }
-      }
 
-      return { role: 'admin', error: null }
+        return { role: 'admin', error: null }
+      } finally {
+        isSigningInRef.current = false
+      }
     },
     [],
   )
 
   const signInMember = useCallback(
     async (memberId: string, password: string): Promise<SignInResult> => {
-      const { data, error } = await callEdgeFunction<{
-        session?: { access_token: string; refresh_token: string }
-      }>('member-login', {
-        memberId: memberId.trim().toUpperCase(),
-        password,
-      })
+      isSigningInRef.current = true
+      try {
+        const { data, error } = await callEdgeFunction<{
+          session?: { access_token: string; refresh_token: string }
+        }>('member-login', {
+          memberId: memberId.trim().toUpperCase(),
+          password,
+        })
 
-      if (error || !data?.session?.access_token || !data?.session?.refresh_token) {
-        return {
-          role: null,
-          error: error ?? 'Invalid Member ID or password.',
+        if (error || !data?.session?.access_token || !data?.session?.refresh_token) {
+          return {
+            role: null,
+            error: error ?? 'Invalid Member ID or password.',
+          }
         }
-      }
 
-      const { data: sessionData, error: setSessionError } = await supabase.auth.setSession({
-        access_token: data.session.access_token,
-        refresh_token: data.session.refresh_token,
-      })
+        const { data: sessionData, error: setSessionError } = await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        })
 
-      if (setSessionError || !sessionData.session || !sessionData.user) {
-        return {
-          role: null,
-          error: setSessionError?.message ?? 'Unable to establish session.',
+        if (setSessionError || !sessionData.session || !sessionData.user) {
+          return {
+            role: null,
+            error: setSessionError?.message ?? 'Unable to establish session.',
+          }
         }
-      }
 
-      const accountResult = await fetchRoleAndProfile(sessionData.user.id)
-      activeUserIdRef.current = sessionData.user.id
-      setSession(sessionData.session)
-      setRole(accountResult.role)
-      setProfile(accountResult.profile)
-      setAvatarUrl(accountResult.avatarUrl)
-      setRoleError(accountResult.error)
-      setLoading(false)
+        const accountResult = await fetchRoleAndProfile(sessionData.user.id)
+        activeUserIdRef.current = sessionData.user.id
+        setSession(sessionData.session)
+        setRole(accountResult.role)
+        setProfile(accountResult.profile)
+        setAvatarUrl(accountResult.avatarUrl)
+        setRoleError(accountResult.error)
+        setLoading(false)
 
-      return {
-        role: accountResult.role,
-        error: accountResult.error,
+        return {
+          role: accountResult.role,
+          error: accountResult.error,
+        }
+      } finally {
+        isSigningInRef.current = false
       }
     },
     [],

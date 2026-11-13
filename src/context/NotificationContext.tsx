@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, MessageCircle, MessageSquare, X } from 'lucide-react'
+import { Bell, CalendarDays, MessageCircle, MessageSquare, UsersRound, Video, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import {
@@ -28,7 +28,7 @@ import type {
 
 export interface PopupToast {
   id: string
-  kind: 'group_message' | 'private_message' | 'event_reminder'
+  kind: 'group_message' | 'private_message' | 'event_reminder' | 'meeting' | 'team_update' | 'event'
   title: string
   preview: string
   linkPath: string
@@ -230,16 +230,23 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           if (notif.kind === 'event_reminder' && !preferences.event_reminders) return
           if ((notif.kind === 'group_message' || notif.kind === 'group_chat') && !preferences.group_messages) return
           if ((notif.kind === 'private_message' || notif.kind === 'private_chat') && !preferences.private_messages) return
+
+          const toastKind = notif.kind === 'meeting'
+            ? 'meeting'
+            : notif.kind === 'team_update'
+            ? 'team_update'
+            : (notif.kind === 'event' || notif.kind === 'event_reminder')
+            ? 'event_reminder'
+            : (notif.kind === 'private_chat' || notif.kind === 'private_message')
+            ? 'private_message'
+            : 'group_message'
+
           pushPopup({
             id: `notif:${notif.id}`,
-            kind: (notif.kind === 'private_chat' || notif.kind === 'private_message')
-              ? 'private_message'
-              : (notif.kind === 'group_chat' || notif.kind === 'group_message')
-              ? 'group_message'
-              : 'event_reminder',
+            kind: toastKind,
             title: notif.title,
             preview: notif.body,
-            linkPath: notif.link_path || '/events',
+            linkPath: notif.link_path || (toastKind === 'meeting' ? '/meetings' : '/events'),
             createdAt: notif.created_at,
           })
         },
@@ -372,12 +379,16 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
               }}
             >
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400/30 to-violet-500/35 border border-white/25 flex items-center justify-center shrink-0 text-cyan-200">
-                {popup.kind === 'private_message' ? (
-                  <MessageCircle className="w-4 h-4" />
-                ) : popup.kind === 'event_reminder' ? (
-                  <CalendarDays className="w-4 h-4" />
+                {popup.kind === 'meeting' ? (
+                  <Video className="w-4 h-4 text-purple-300" />
+                ) : popup.kind === 'team_update' ? (
+                  <UsersRound className="w-4 h-4 text-indigo-300" />
+                ) : popup.kind === 'private_message' ? (
+                  <MessageCircle className="w-4 h-4 text-sky-300" />
+                ) : popup.kind === 'event_reminder' || popup.kind === 'event' ? (
+                  <CalendarDays className="w-4 h-4 text-amber-300" />
                 ) : (
-                  <MessageSquare className="w-4 h-4" />
+                  <MessageSquare className="w-4 h-4 text-emerald-300" />
                 )}
               </div>
               <div className="flex-1 min-w-0">

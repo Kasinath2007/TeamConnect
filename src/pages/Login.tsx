@@ -74,7 +74,9 @@ export default function Login() {
   }, [locationState?.registeredMemberId])
 
   if (!loading && user && role) {
-    return <Navigate to={getDashboardPath(role)} replace />
+    const fromPath = (location.state as { from?: { pathname?: string; search?: string } })?.from
+    const destination = fromPath?.pathname ? `${fromPath.pathname}${fromPath.search || ''}` : getDashboardPath(role)
+    return <Navigate to={destination} replace />
   }
 
   function handleTabChange(nextTab: LoginTab) {
@@ -104,7 +106,9 @@ export default function Login() {
       }
 
       if (result.role) {
-        navigate(getDashboardPath(result.role), { replace: true })
+        const fromPath = (location.state as { from?: { pathname?: string; search?: string } })?.from
+        const destination = fromPath?.pathname ? `${fromPath.pathname}${fromPath.search || ''}` : getDashboardPath(result.role)
+        navigate(destination, { replace: true })
       }
       return
     }
@@ -125,7 +129,9 @@ export default function Login() {
     }
 
     if (result.role) {
-      navigate(getDashboardPath(result.role), { replace: true })
+      const fromPath = (location.state as { from?: { pathname?: string; search?: string } })?.from
+      const destination = fromPath?.pathname ? `${fromPath.pathname}${fromPath.search || ''}` : getDashboardPath(result.role)
+      navigate(destination, { replace: true })
     }
   }
 
