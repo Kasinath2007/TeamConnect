@@ -12,6 +12,7 @@ import { Bell, CalendarDays, MessageCircle, MessageSquare, X } from 'lucide-reac
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import {
+  deleteInAppNotification,
   fetchInAppNotifications,
   fetchUserPrivateMessages,
   markAllInAppNotificationsRead,
@@ -43,6 +44,7 @@ export interface NotificationContextValue {
   updatePreferences: (next: NotificationPreferences) => Promise<void>
   markRead: (id: string) => Promise<void>
   markAllRead: () => Promise<void>
+  deleteNotification: (id: string) => Promise<void>
   refreshUnreadPrivateCount: () => Promise<void>
 }
 
@@ -223,17 +225,53 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           if (!notif) return
           setNotifications((prev) => {
             if (prev.some((n) => n.id === notif.id)) return prev
-            return [notif, ...prev].slice(0, 40)
+            return [notif, ...prev].slice(0, 50)
           })
           if (notif.kind === 'event_reminder' && !preferences.event_reminders) return
+          if ((notif.kind === 'group_message' || notif.kind === 'group_chat') && !preferences.group_messages) return
+          if ((notif.kind === 'private_message' || notif.kind === 'private_chat') && !preferences.private_messages) return
           pushPopup({
             id: `notif:${notif.id}`,
-            kind: 'event_reminder',
+            kind: (notif.kind === 'private_chat' || notif.kind === 'private_message')
+              ? 'private_message'
+              : (notif.kind === 'group_chat' || notif.kind === 'group_message')
+              ? 'group_message'
+              : 'event_reminder',
             title: notif.title,
             preview: notif.body,
             linkPath: notif.link_path || '/events',
             createdAt: notif.created_at,
           })
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'in_app_notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          const updated = payload.new as InAppNotification
+          if (!updated) return
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === updated.id ? { ...n, ...updated } : n)),
+          )
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'in_app_notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          const old = payload.old as { id?: string }
+          if (!old?.id) return
+          setNotifications((prev) => prev.filter((n) => n.id !== old.id))
         },
       )
       .subscribe()
@@ -276,6 +314,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, [user?.id])
 
+  const deleteNotification = useCallback(async (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id))
+    try {
+      await deleteInAppNotification(id)
+    } catch {
+      // Non-fatal
+    }
+  }, [])
+
   const updatePreferences = useCallback(
     async (next: NotificationPreferences) => {
       if (!user?.id) return
@@ -303,6 +350,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         updatePreferences,
         markRead,
         markAllRead,
+        deleteNotification,
         refreshUnreadPrivateCount,
       }}
     >

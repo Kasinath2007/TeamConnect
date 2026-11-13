@@ -288,7 +288,16 @@ export interface EventWithReminders extends EventRecord {
   reminders: EventReminder[]
 }
 
-export type InAppNotificationKind = 'event_reminder' | 'group_message' | 'private_message' | 'system'
+export type InAppNotificationKind =
+  | 'meeting'
+  | 'event'
+  | 'event_reminder'
+  | 'group_chat'
+  | 'group_message'
+  | 'private_chat'
+  | 'private_message'
+  | 'team_update'
+  | 'system'
 
 export interface InAppNotification {
   id: string
@@ -298,6 +307,8 @@ export interface InAppNotification {
   body: string
   link_path: string | null
   reference_id: string | null
+  actor_id?: string | null
+  metadata?: Record<string, unknown> | null
   is_read: boolean
   read_at: string | null
   created_at: string

@@ -2638,6 +2638,14 @@ export async function markAllInAppNotificationsRead(userId: string): Promise<voi
   if (error) throw new Error(error.message)
 }
 
+export async function deleteInAppNotification(notificationId: string): Promise<void> {
+  const { error } = await supabase
+    .from('in_app_notifications')
+    .delete()
+    .eq('id', notificationId)
+  if (error) throw new Error(error.message)
+}
+
 export async function updateNotificationPreferences(
   userId: string,
   prefs: NotificationPreferences,
