@@ -9,7 +9,6 @@ import { PresenceProvider } from './context/PresenceContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { ActiveMeetingProvider } from './context/ActiveMeetingContext'
 import FloatingMeetingBar from './components/meetings/FloatingMeetingBar'
-import UnreadMessagesLoginModal from './components/chat/UnreadMessagesLoginModal'
 import { useAuth } from './hooks/useAuth'
 import { getDashboardPath } from './types/auth'
 
@@ -97,8 +96,6 @@ function App() {
                 </Suspense>
                 {/* Floating Meeting Bar: persists across all pages during active video calls */}
                 <FloatingMeetingBar />
-                {/* Unread Message Popup shown upon login / session start */}
-                <UnreadMessagesLoginModal />
               </ActiveMeetingProvider>
             </PresenceProvider>
           </NotificationProvider>

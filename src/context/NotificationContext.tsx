@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Bell, CalendarDays, MessageCircle, MessageSquare, UsersRound, Video, X } from 'lucide-react'
+import { Bell, CalendarDays, MessageCircle, MessagesSquare, UsersRound, Video, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import {
@@ -22,22 +22,22 @@ import {
 } from '../services/teamconnect'
 import { Avatar } from '../components/ui'
 import type {
-  GroupMessage,
   InAppNotification,
+  InAppNotificationKind,
   NotificationPreferences,
-  PrivateMessage,
 } from '../types/database'
 
-export interface PopupToast {
+export interface QueuedToast {
   id: string
-  kind: 'group_message' | 'private_message' | 'event_reminder' | 'meeting' | 'team_update' | 'event'
+  kind: InAppNotificationKind
   title: string
+  senderName: string
+  senderAvatarUrl?: string | null
   preview: string
   linkPath: string
   createdAt: string
-  senderName?: string
-  senderAvatarUrl?: string | null
   chatType?: 'Group Chat' | 'Private Chat'
+  rawNotificationId?: string
 }
 
 function formatRelativeTime(dateString: string): string {
@@ -65,6 +65,7 @@ export interface NotificationContextValue {
   markAllRead: () => Promise<void>
   deleteNotification: (id: string) => Promise<void>
   refreshUnreadPrivateCount: () => Promise<void>
+  syncNotifications: () => Promise<void>
 }
 
 export const NotificationContext = createContext<NotificationContextValue | undefined>(undefined)
@@ -83,8 +84,17 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   const [notifications, setNotifications] = useState<InAppNotification[]>([])
   const [unreadPrivateCount, setUnreadPrivateCount] = useState(0)
-  const [popups, setPopups] = useState<PopupToast[]>([])
-  const seenIdsRef = useRef<Set<string>>(new Set())
+
+  // Sequential toast queue state
+  const [toastQueue, setToastQueue] = useState<QueuedToast[]>([])
+  const [currentToast, setCurrentToast] = useState<QueuedToast | null>(null)
+  const [toastState, setToastState] = useState<'entering' | 'visible' | 'exiting' | 'idle'>('idle')
+  const [isHovered, setIsHovered] = useState(false)
+  const toastTimerRef = useRef<number | null>(null)
+
+  // Deduplication tracking: stores IDs of notifications that have already popped as a toast
+  const shownToastIdsRef = useRef<Set<string>>(new Set())
+
   const senderInfoCacheRef = useRef<
     Map<string, { name: string; memberId: string; avatarUrl: string | null }>
   >(new Map())
@@ -96,6 +106,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }),
     [profile?.notification_preferences],
   )
+
+  // Load shown toast IDs from sessionStorage for this user session
+  useEffect(() => {
+    if (!user?.id) return
+    try {
+      const raw = sessionStorage.getItem(`tc_shown_toasts_${user.id}`)
+      if (raw) {
+        const arr = JSON.parse(raw) as string[]
+        shownToastIdsRef.current = new Set(arr)
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [user?.id])
 
   const resolveSenderInfo = useCallback(async (senderId: string) => {
     const cached = senderInfoCacheRef.current.get(senderId)
@@ -125,15 +149,85 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     return info
   }, [])
 
-  const pushPopup = useCallback((popup: PopupToast) => {
-    if (seenIdsRef.current.has(popup.id)) return
-    seenIdsRef.current.add(popup.id)
-    setPopups((prev) => [popup, ...prev].slice(0, 5))
+  // Enqueue a toast sequentially (deduplicated)
+  const enqueueToast = useCallback(
+    (toast: QueuedToast) => {
+      if (shownToastIdsRef.current.has(toast.id)) return
+      shownToastIdsRef.current.add(toast.id)
 
-    window.setTimeout(() => {
-      setPopups((prev) => prev.filter((p) => p.id !== popup.id))
-    }, 7500)
-  }, [])
+      if (user?.id) {
+        try {
+          const arr = Array.from(shownToastIdsRef.current).slice(-200)
+          sessionStorage.setItem(`tc_shown_toasts_${user.id}`, JSON.stringify(arr))
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      setToastQueue((prev) => {
+        if (prev.some((p) => p.id === toast.id)) return prev
+        return [...prev, toast]
+      })
+    },
+    [user?.id],
+  )
+
+  // Sequential Queue Runner: pulls the next toast when idle
+  useEffect(() => {
+    if (currentToast !== null || toastQueue.length === 0) return
+
+    const [nextToast, ...remaining] = toastQueue
+    setToastQueue(remaining)
+    setCurrentToast(nextToast)
+    setToastState('entering')
+
+    const enterTimer = window.setTimeout(() => {
+      setToastState('visible')
+    }, 100)
+
+    return () => {
+      window.clearTimeout(enterTimer)
+    }
+  }, [currentToast, toastQueue])
+
+  // Timer for active toast: 1800ms duration, pauses on hover!
+  useEffect(() => {
+    if (toastState !== 'visible' || !currentToast) return
+
+    if (isHovered) {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current)
+        toastTimerRef.current = null
+      }
+      return
+    }
+
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastState('exiting')
+    }, 1800)
+
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current)
+        toastTimerRef.current = null
+      }
+    }
+  }, [toastState, currentToast, isHovered])
+
+  // Exiting animation transition
+  useEffect(() => {
+    if (toastState !== 'exiting') return
+
+    const exitTimer = window.setTimeout(() => {
+      setCurrentToast(null)
+      setToastState('idle')
+      setIsHovered(false)
+    }, 200)
+
+    return () => {
+      window.clearTimeout(exitTimer)
+    }
+  }, [toastState])
 
   const refreshUnreadPrivateCount = useCallback(async () => {
     if (!user?.id) {
@@ -148,211 +242,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       // Non-fatal
     }
   }, [user?.id])
-
-  useEffect(() => {
-    if (!user?.id) {
-      setNotifications([])
-      setUnreadPrivateCount(0)
-      setPopups([])
-      return
-    }
-
-    let cancelled = false
-
-    async function loadInitial() {
-      if (!user?.id) return
-      try {
-        const [notifs, privMsgs] = await Promise.all([
-          fetchInAppNotifications(user.id, 40),
-          fetchUserPrivateMessages(user.id),
-        ])
-        if (cancelled) return
-        setNotifications(notifs)
-        setUnreadPrivateCount(
-          privMsgs.filter((m) => m.recipient_id === user.id && !m.is_read).length,
-        )
-      } catch {
-        // Non-fatal
-      }
-    }
-
-    void loadInitial()
-
-    const channel = supabase
-      .channel(`tc-notifications-${user.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'group_messages' },
-        (payload) => {
-          const msg = payload.new as GroupMessage
-          if (!msg || msg.sender_id === user.id) return
-          if (!preferences.group_messages) return
-          const isViewingGroupChat =
-            location.pathname === '/chat' && !location.search.includes('dm=')
-          if (isViewingGroupChat) return
-
-          void resolveSenderInfo(msg.sender_id).then((sender) => {
-            pushPopup({
-              id: `gm:${msg.id}`,
-              kind: 'group_message',
-              chatType: 'Group Chat',
-              senderName: sender.name,
-              senderAvatarUrl: sender.avatarUrl,
-              title: sender.memberId ? `${sender.name} (${sender.memberId})` : sender.name,
-              preview: msg.content.slice(0, 110),
-              linkPath: '/chat',
-              createdAt: msg.created_at,
-            })
-          })
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'private_messages',
-          filter: `recipient_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const msg = payload.new as PrivateMessage
-          if (!msg || msg.sender_id === user.id) return
-          setUnreadPrivateCount((c) => c + 1)
-          if (!preferences.private_messages) return
-          const activeDmMatch =
-            location.pathname === '/chat' &&
-            (location.search.includes(`dm=${msg.sender_id}`) ||
-              location.search.includes(`partner=${msg.sender_id}`))
-          if (activeDmMatch) return
-
-          void resolveSenderInfo(msg.sender_id).then((sender) => {
-            pushPopup({
-              id: `pm:${msg.id}`,
-              kind: 'private_message',
-              chatType: 'Private Chat',
-              senderName: sender.name,
-              senderAvatarUrl: sender.avatarUrl,
-              title: sender.memberId ? `${sender.name} (${sender.memberId})` : sender.name,
-              preview: msg.content.slice(0, 110),
-              linkPath: `/chat?tab=dm&partner=${msg.sender_id}`,
-              createdAt: msg.created_at,
-            })
-          })
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'private_messages',
-          filter: `recipient_id=eq.${user.id}`,
-        },
-        () => {
-          void refreshUnreadPrivateCount()
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'in_app_notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const notif = payload.new as InAppNotification
-          if (!notif) return
-          setNotifications((prev) => {
-            if (prev.some((n) => n.id === notif.id)) return prev
-            return [notif, ...prev].slice(0, 50)
-          })
-          if (notif.kind === 'event_reminder' && !preferences.event_reminders) return
-          if ((notif.kind === 'group_message' || notif.kind === 'group_chat') && !preferences.group_messages) return
-          if ((notif.kind === 'private_message' || notif.kind === 'private_chat') && !preferences.private_messages) return
-
-          // Prevent duplicate if already pushed via direct message listener
-          if (notif.reference_id && seenIdsRef.current.has(`pm:${notif.reference_id}`)) return
-          if (notif.reference_id && seenIdsRef.current.has(`gm:${notif.reference_id}`)) return
-
-          const isDm = notif.kind === 'private_chat' || notif.kind === 'private_message'
-          const isGm = notif.kind === 'group_chat' || notif.kind === 'group_message'
-
-          const toastKind =
-            notif.kind === 'meeting'
-              ? 'meeting'
-              : notif.kind === 'team_update'
-              ? 'team_update'
-              : notif.kind === 'event' || notif.kind === 'event_reminder'
-              ? 'event_reminder'
-              : isDm
-              ? 'private_message'
-              : 'group_message'
-
-          const actorPromise = notif.actor_id ? resolveSenderInfo(notif.actor_id) : Promise.resolve(null)
-
-          void actorPromise.then((actor) => {
-            pushPopup({
-              id: `notif:${notif.id}`,
-              kind: toastKind,
-              chatType: isDm ? 'Private Chat' : isGm ? 'Group Chat' : undefined,
-              senderName: actor?.name,
-              senderAvatarUrl: actor?.avatarUrl,
-              title: notif.title,
-              preview: notif.body,
-              linkPath: notif.link_path || (toastKind === 'meeting' ? '/meetings' : '/events'),
-              createdAt: notif.created_at,
-            })
-          })
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'in_app_notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const updated = payload.new as InAppNotification
-          if (!updated) return
-          setNotifications((prev) =>
-            prev.map((n) => (n.id === updated.id ? { ...n, ...updated } : n)),
-          )
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'in_app_notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const old = payload.old as { id?: string }
-          if (!old?.id) return
-          setNotifications((prev) => prev.filter((n) => n.id !== old.id))
-        },
-      )
-      .subscribe()
-
-    return () => {
-      cancelled = true
-      void supabase.removeChannel(channel)
-    }
-  }, [
-    location.pathname,
-    location.search,
-    preferences.event_reminders,
-    preferences.group_messages,
-    preferences.private_messages,
-    pushPopup,
-    refreshUnreadPrivateCount,
-    resolveSenderInfo,
-    user?.id,
-  ])
 
   const markRead = useCallback(async (id: string) => {
     setNotifications((prev) =>
@@ -394,6 +283,227 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     [refreshProfile, user?.id],
   )
 
+  // Synchronization function for unread notifications (login & online reconnect)
+  const syncNotifications = useCallback(async () => {
+    if (!user?.id) return
+    try {
+      const [notifs, privMsgs] = await Promise.all([
+        fetchInAppNotifications(user.id, 50),
+        fetchUserPrivateMessages(user.id),
+      ])
+      setNotifications(notifs)
+      setUnreadPrivateCount(
+        privMsgs.filter((m) => m.recipient_id === user.id && !m.is_read).length,
+      )
+
+      // Identify unread notifications created while offline
+      const unread = notifs.filter((n) => !n.is_read)
+      if (unread.length > 0) {
+        // Chronological order: oldest unread first
+        const sorted = [...unread].sort(
+          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+        )
+
+        for (const item of sorted) {
+          if (shownToastIdsRef.current.has(item.id)) continue
+
+          // Respect preferences
+          if (item.kind === 'event_reminder' && !preferences.event_reminders) continue
+          if ((item.kind === 'group_message' || item.kind === 'group_chat') && !preferences.group_messages) continue
+          if ((item.kind === 'private_message' || item.kind === 'private_chat') && !preferences.private_messages) continue
+
+          const isDm = item.kind === 'private_chat' || item.kind === 'private_message'
+          const isGm = item.kind === 'group_chat' || item.kind === 'group_message'
+          const actor = item.actor_id ? await resolveSenderInfo(item.actor_id) : null
+
+          enqueueToast({
+            id: item.id,
+            rawNotificationId: item.id,
+            kind: item.kind,
+            title: item.title,
+            preview: item.body,
+            senderName: actor?.name || (isDm ? 'Member' : isGm ? 'Group' : 'Team Connect'),
+            senderAvatarUrl: actor?.avatarUrl,
+            chatType: isDm ? 'Private Chat' : isGm ? 'Group Chat' : undefined,
+            linkPath: item.link_path || (item.kind === 'meeting' ? '/meetings' : '/events'),
+            createdAt: item.created_at,
+          })
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [enqueueToast, preferences.event_reminders, preferences.group_messages, preferences.private_messages, resolveSenderInfo, user?.id])
+
+  // Login initialization & Realtime listener
+  useEffect(() => {
+    if (!user?.id) {
+      setNotifications([])
+      setUnreadPrivateCount(0)
+      setToastQueue([])
+      setCurrentToast(null)
+      return
+    }
+
+    let isSubscribed = true
+
+    // 1. Automatic Login Notification Sync
+    void syncNotifications()
+
+    // 2. Reconnection handler
+    const handleOnline = () => {
+      void syncNotifications()
+    }
+    window.addEventListener('online', handleOnline)
+
+    // 3. Supabase Realtime Subscription for in_app_notifications
+    const channel = supabase
+      .channel(`tc-notifications-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'in_app_notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        async (payload) => {
+          if (!isSubscribed) return
+          const notif = payload.new as InAppNotification
+          if (!notif) return
+
+          // Update notifications state immediately
+          setNotifications((prev) => {
+            if (prev.some((n) => n.id === notif.id)) return prev
+            return [notif, ...prev].slice(0, 50)
+          })
+
+          // Filter by user notification preferences
+          if (notif.kind === 'event_reminder' && !preferences.event_reminders) return
+          if ((notif.kind === 'group_message' || notif.kind === 'group_chat') && !preferences.group_messages) return
+          if ((notif.kind === 'private_message' || notif.kind === 'private_chat') && !preferences.private_messages) return
+
+          // If user is currently looking at this active DM conversation, suppress toast
+          if (
+            (notif.kind === 'private_chat' || notif.kind === 'private_message') &&
+            notif.actor_id &&
+            location.pathname === '/chat' &&
+            (location.search.includes(`partner=${notif.actor_id}`) ||
+              location.search.includes(`dm=${notif.actor_id}`))
+          ) {
+            return
+          }
+
+          // If user is actively in Group Chat, suppress group toast
+          if (
+            (notif.kind === 'group_chat' || notif.kind === 'group_message') &&
+            location.pathname === '/chat' &&
+            !location.search.includes('dm=') &&
+            !location.search.includes('partner=')
+          ) {
+            return
+          }
+
+          const isDm = notif.kind === 'private_chat' || notif.kind === 'private_message'
+          const isGm = notif.kind === 'group_chat' || notif.kind === 'group_message'
+          const actor = notif.actor_id ? await resolveSenderInfo(notif.actor_id) : null
+
+          enqueueToast({
+            id: notif.id,
+            rawNotificationId: notif.id,
+            kind: notif.kind,
+            title: notif.title,
+            preview: notif.body,
+            senderName: actor?.name || (isDm ? 'Member' : isGm ? 'Group' : 'Team Connect'),
+            senderAvatarUrl: actor?.avatarUrl,
+            chatType: isDm ? 'Private Chat' : isGm ? 'Group Chat' : undefined,
+            linkPath: notif.link_path || (notif.kind === 'meeting' ? '/meetings' : '/events'),
+            createdAt: notif.created_at,
+          })
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'in_app_notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          if (!isSubscribed) return
+          const updated = payload.new as InAppNotification
+          if (!updated) return
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === updated.id ? { ...n, ...updated } : n)),
+          )
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'in_app_notifications',
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          if (!isSubscribed) return
+          const old = payload.old as { id?: string }
+          if (!old?.id) return
+          setNotifications((prev) => prev.filter((n) => n.id !== old.id))
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'private_messages',
+          filter: `recipient_id=eq.${user.id}`,
+        },
+        () => {
+          if (!isSubscribed) return
+          void refreshUnreadPrivateCount()
+        },
+      )
+      .subscribe()
+
+    return () => {
+      isSubscribed = false
+      window.removeEventListener('online', handleOnline)
+      void supabase.removeChannel(channel)
+    }
+  }, [
+    enqueueToast,
+    location.pathname,
+    location.search,
+    preferences.event_reminders,
+    preferences.group_messages,
+    preferences.private_messages,
+    refreshUnreadPrivateCount,
+    resolveSenderInfo,
+    syncNotifications,
+    user?.id,
+  ])
+
+  // Toast Click Handler: opens related page & marks read if user explicitly clicks
+  const handleToastClick = async (toast: QueuedToast) => {
+    if (toast.rawNotificationId) {
+      await markRead(toast.rawNotificationId)
+    }
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
+    setToastState('exiting')
+    navigate(toast.linkPath)
+  }
+
+  // Toast Close Handler: dismisses toast without marking read in database
+  const handleToastDismiss = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
+    setToastState('exiting')
+  }
+
   const unreadInAppCount = useMemo(
     () => notifications.filter((n) => !n.is_read).length,
     [notifications],
@@ -414,100 +524,123 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         markAllRead,
         deleteNotification,
         refreshUnreadPrivateCount,
+        syncNotifications,
       }}
     >
       {children}
 
-      {/* Real-time Floating Popup Notifications in Bottom-Right */}
-      {popups.length > 0 && (
+      {/* Sequential Bottom-Right Popup Toast System */}
+      {currentToast && (
         <div
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-5 right-3 sm:right-6 z-[95] flex flex-col gap-2.5 w-[calc(100vw-1.5rem)] max-w-sm pointer-events-none"
+          className="fixed bottom-20 md:bottom-5 right-3 sm:right-6 z-[95] pointer-events-none select-none max-w-sm w-[calc(100vw-1.5rem)]"
         >
-          {popups.map((popup) => (
-            <div
-              key={popup.id}
-              className="pointer-events-auto bg-gradient-to-br from-[#1c174a]/95 via-[#101438]/95 to-[#090d26]/98 border border-violet-400/40 shadow-[0_16px_40px_rgba(0,0,0,0.88),0_0_24px_rgba(124,58,237,0.22)] backdrop-blur-xl rounded-2xl p-3.5 animate-modal-in cursor-pointer hover:border-cyan-300/60 transition-all group"
-              onClick={() => {
-                setPopups((prev) => prev.filter((p) => p.id !== popup.id))
-                navigate(popup.linkPath)
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-violet-500/20">
-                <div className="flex items-center gap-1.5">
-                  {popup.chatType ? (
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        popup.chatType === 'Private Chat'
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/35'
-                          : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
-                      }`}
-                    >
-                      {popup.chatType}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-violet-500/20 text-violet-300 border-violet-400/35 capitalize">
-                      {popup.kind.replace('_', ' ')}
-                    </span>
-                  )}
-                  <span className="text-[10px] text-violet-300/70 tabular-nums">
-                    {formatRelativeTime(popup.createdAt)}
+          <div
+            className={`pointer-events-auto bg-gradient-to-br from-[#1b1748]/96 via-[#101438]/96 to-[#090d26]/98 border border-violet-400/40 shadow-[0_20px_50px_rgba(0,0,0,0.92),0_0_30px_rgba(124,58,237,0.25)] backdrop-blur-xl rounded-2xl p-3.5 cursor-pointer transition-all duration-200 group ${
+              toastState === 'visible'
+                ? 'opacity-100 translate-y-0 scale-100'
+                : toastState === 'entering'
+                ? 'opacity-0 translate-y-3 scale-95'
+                : 'opacity-0 translate-y-2 scale-95 pointer-events-none'
+            }`}
+            onClick={() => void handleToastClick(currentToast)}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+          >
+            {/* Header: Category Badge, Timestamp, More Indicator, Close Button */}
+            <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-violet-500/20">
+              <div className="flex items-center gap-1.5">
+                {currentToast.chatType ? (
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
+                      currentToast.chatType === 'Private Chat'
+                        ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/35'
+                        : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                    }`}
+                  >
+                    {currentToast.chatType === 'Private Chat' ? (
+                      <MessageCircle className="w-3 h-3" />
+                    ) : (
+                      <MessagesSquare className="w-3 h-3" />
+                    )}
+                    {currentToast.chatType}
                   </span>
-                </div>
+                ) : (
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
+                      currentToast.kind === 'meeting'
+                        ? 'bg-purple-500/20 text-purple-300 border-purple-400/35'
+                        : currentToast.kind === 'team_update'
+                        ? 'bg-indigo-500/20 text-indigo-300 border-indigo-400/35'
+                        : 'bg-amber-500/20 text-amber-300 border-amber-400/35'
+                    }`}
+                  >
+                    {currentToast.kind === 'meeting' ? (
+                      <Video className="w-3 h-3" />
+                    ) : currentToast.kind === 'team_update' ? (
+                      <UsersRound className="w-3 h-3" />
+                    ) : (
+                      <CalendarDays className="w-3 h-3" />
+                    )}
+                    {currentToast.kind === 'meeting'
+                      ? 'Meeting'
+                      : currentToast.kind === 'team_update'
+                      ? 'Team'
+                      : 'Event'}
+                  </span>
+                )}
 
-                <button
-                  type="button"
-                  aria-label="Dismiss notification"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setPopups((prev) => prev.filter((p) => p.id !== popup.id))
-                  }}
-                  className="p-1 rounded-full text-violet-300 hover:text-white hover:bg-white/10 transition-colors"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                <span className="text-[10px] text-violet-300/70 tabular-nums">
+                  {formatRelativeTime(currentToast.createdAt)}
+                </span>
+
+                {toastQueue.length > 0 && (
+                  <span className="text-[9px] font-semibold text-violet-300 bg-violet-950/70 px-1.5 py-0.2 rounded-full border border-violet-500/30">
+                    +{toastQueue.length} more
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-start gap-2.5">
-                <div className="shrink-0 mt-0.5">
-                  {popup.senderName ? (
-                    <Avatar
-                      name={popup.senderName}
-                      src={popup.senderAvatarUrl ?? undefined}
-                      size="sm"
-                    />
-                  ) : (
-                    <div className="w-8 h-8 rounded-full bg-violet-600/30 border border-violet-400/40 flex items-center justify-center text-cyan-200">
-                      {popup.kind === 'meeting' ? (
-                        <Video className="w-4 h-4 text-purple-300" />
-                      ) : popup.kind === 'team_update' ? (
-                        <UsersRound className="w-4 h-4 text-indigo-300" />
-                      ) : popup.kind === 'private_message' ? (
-                        <MessageCircle className="w-4 h-4 text-cyan-300" />
-                      ) : popup.kind === 'event_reminder' || popup.kind === 'event' ? (
-                        <CalendarDays className="w-4 h-4 text-amber-300" />
-                      ) : (
-                        <MessageSquare className="w-4 h-4 text-emerald-300" />
-                      )}
-                    </div>
-                  )}
-                </div>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={handleToastDismiss}
+                className="p-1 rounded-full text-violet-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-white truncate">
-                    {popup.senderName || popup.title}
-                  </p>
-                  <p className="text-[11px] text-slate-200 line-clamp-2 mt-0.5 leading-relaxed break-words">
-                    {popup.preview}
-                  </p>
-                  <div className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-cyan-300 group-hover:underline">
-                    <Bell className="w-3 h-3" />
-                    <span>Click to open conversation</span>
+            {/* Body: Avatar / Icon, Sender, Title, Preview */}
+            <div className="flex items-start gap-2.5">
+              <div className="shrink-0 mt-0.5">
+                {currentToast.senderName ? (
+                  <Avatar
+                    name={currentToast.senderName}
+                    src={currentToast.senderAvatarUrl ?? undefined}
+                    size="sm"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-violet-600/30 border border-violet-400/40 flex items-center justify-center text-cyan-200">
+                    <Bell className="w-4 h-4 text-violet-300" />
                   </div>
+                )}
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold text-white truncate">
+                  {currentToast.title}
+                </p>
+                <p className="text-[11px] text-slate-200 line-clamp-2 mt-0.5 leading-relaxed break-words">
+                  {currentToast.preview}
+                </p>
+                <div className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-cyan-300 group-hover:underline">
+                  <Bell className="w-3 h-3" />
+                  <span>Click to open</span>
                 </div>
               </div>
             </div>
-          ))}
+          </div>
         </div>
       )}
     </NotificationContext.Provider>
