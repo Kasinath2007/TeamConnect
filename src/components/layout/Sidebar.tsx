@@ -7,6 +7,7 @@ import {
   Shield,
   MessageSquare,
   CalendarDays,
+  Video,
   Info,
   Lock,
   Settings2,
@@ -53,6 +54,7 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
     { to: '/projects', icon: FolderKanban, label: 'Projects' },
     { to: '/roles', icon: Shield, label: 'Roles' },
     { to: '/events', icon: CalendarDays, label: 'Events' },
+    { to: '/meetings', icon: Video, label: 'Meetings' },
     { to: '/chat', icon: MessageSquare, label: 'Group Chat' },
     { to: '/about', icon: Info, label: 'About Us' },
   ]

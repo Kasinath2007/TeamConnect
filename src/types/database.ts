@@ -399,3 +399,74 @@ export interface UserChatBackupExport {
   total_group_messages: number
   total_private_messages: number
 }
+
+// ============================================================================
+// Video Meetings & LiveKit System
+// ============================================================================
+export type MeetingStatus = 'scheduled' | 'live' | 'ended' | 'cancelled'
+export type MeetingScope = 'workspace' | 'team' | 'invited_only'
+export type MeetingInvitationStatus =
+  | 'invited'
+  | 'accepted'
+  | 'declined'
+  | 'waiting'
+  | 'admitted'
+  | 'rejected'
+export type MeetingParticipantRole = 'host' | 'co-host' | 'participant'
+
+export interface Meeting {
+  id: string
+  room_name: string
+  title: string
+  description: string | null
+  host_id: string
+  status: MeetingStatus
+  scheduled_start: string
+  duration_minutes: number
+  is_instant: boolean
+  is_locked: boolean
+  waiting_room_enabled: boolean
+  scope: MeetingScope
+  team_id: string | null
+  started_at: string | null
+  ended_at: string | null
+  created_at: string
+  updated_at: string
+  host?: Profile
+  team?: Team
+  invitations?: MeetingInvitation[]
+  participants?: MeetingParticipant[]
+}
+
+export interface MeetingInvitation {
+  id: string
+  meeting_id: string
+  user_id: string
+  invited_by: string | null
+  status: MeetingInvitationStatus
+  created_at: string
+  updated_at: string
+  profile?: Profile
+  meeting?: Meeting
+}
+
+export interface MeetingParticipant {
+  id: string
+  meeting_id: string
+  user_id: string
+  role: MeetingParticipantRole
+  joined_at: string
+  left_at: string | null
+  duration_seconds: number
+  profile?: Profile
+}
+
+export interface MeetingMessage {
+  id: string
+  meeting_id: string
+  sender_id: string
+  content: string
+  created_at: string
+  sender?: Profile
+}
+

@@ -246,7 +246,8 @@ export default function NotificationDropdown({
       navigate(notif.link_path)
     } else {
       const cat = getNotificationCategory(notif.kind)
-      if (cat === 'meeting' || cat === 'event') navigate('/events')
+      if (cat === 'meeting') navigate('/meetings')
+      else if (cat === 'event') navigate('/events')
       else if (cat === 'group_chat') navigate('/chat')
       else if (cat === 'private_chat') {
         if (notif.actor_id) {

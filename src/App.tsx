@@ -25,6 +25,7 @@ import Roles from './pages/Roles'
 import RoleDetail from './pages/RoleDetail'
 import GroupChat from './pages/GroupChat'
 import Events from './pages/Events'
+import Meetings from './pages/Meetings'
 import AboutUs from './pages/AboutUs'
 import NotFound from './pages/NotFound'
 
@@ -68,6 +69,8 @@ function App() {
                     <Route path="/roles" element={<Roles />} />
                     <Route path="/roles/:id" element={<RoleDetail />} />
                     <Route path="/events" element={<Events />} />
+                    <Route path="/meetings" element={<Meetings />} />
+                    <Route path="/meetings/:roomName" element={<Meetings />} />
                     <Route path="/chat" element={<GroupChat />} />
                     <Route path="/about" element={<AboutUs />} />
                     <Route path="*" element={<NotFound />} />
