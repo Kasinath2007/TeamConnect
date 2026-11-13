@@ -323,12 +323,12 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
                       {msg.content}
                     </div>
 
-                    {isAdmin && (
+                    {(isAdmin || isOwn) && (
                       <button
                         type="button"
                         onClick={() => setMessageToDelete(msg)}
                         className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-200 hover:text-rose-200 hover:bg-rose-500/25 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-                        title="Delete message"
+                        title={isOwn ? 'Delete my message' : 'Delete message (Admin)'}
                         aria-label="Delete message"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

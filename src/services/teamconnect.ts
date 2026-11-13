@@ -1890,12 +1890,36 @@ export async function sendGroupMessage(content: string): Promise<void> {
 }
 
 export async function deleteGroupMessage(
-  _adminUserId: string,
+  _userId: string,
   messageId: string,
 ): Promise<void> {
-  const { error } = await supabase.from('group_messages').delete().eq('id', messageId)
+  const { data, error } = await supabase
+    .from('group_messages')
+    .delete()
+    .eq('id', messageId)
+    .select('id')
   if (error) {
     throw new Error(error.message)
+  }
+  if (!data || data.length === 0) {
+    throw new Error('Message could not be deleted or you do not have permission.')
+  }
+}
+
+export async function deletePrivateMessage(
+  _userId: string,
+  messageId: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from('private_messages')
+    .delete()
+    .eq('id', messageId)
+    .select('id')
+  if (error) {
+    throw new Error(error.message)
+  }
+  if (!data || data.length === 0) {
+    throw new Error('Private message could not be deleted or you do not have permission.')
   }
 }
 

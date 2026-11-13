@@ -1090,6 +1090,20 @@ export default function AdminControlPanel() {
     }
   }, [tabNavRef, loading])
 
+  useEffect(() => {
+    const button = tabRefs.current[activeTab]
+    if (button) {
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      button.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        inline: 'nearest',
+        block: 'nearest',
+      })
+    }
+  }, [activeTab])
+
   function scrollAdminNav(direction: -1 | 1) {
     const el = tabNavRef.current
     if (!el) return
@@ -1235,7 +1249,12 @@ export default function AdminControlPanel() {
         )}
         <div
           ref={tabNavRef}
-          className="admin-control-nav no-scrollbar relative z-10"
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && tabNavRef.current) {
+              tabNavRef.current.scrollLeft += e.deltaY
+            }
+          }}
+          className="admin-control-nav tc-scrollbar-x relative z-10"
           role="tablist"
           aria-label="Admin control sections"
         >

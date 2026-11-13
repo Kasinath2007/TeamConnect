@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Lock, MessageCircle, Search, Send, ShieldAlert } from 'lucide-react'
+import { Lock, MessageCircle, Search, Send, ShieldAlert, Trash2 } from 'lucide-react'
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   PresenceBadge,
   Skeleton,
@@ -14,6 +15,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useNotifications } from '../../hooks/useNotifications'
 import { supabase } from '../../lib/supabase'
 import {
+  deletePrivateMessage,
   fetchMemberDirectory,
   fetchPrivateConversation,
   fetchUserPrivateMessages,
@@ -27,7 +29,8 @@ interface PrivateChatPanelProps {
 }
 
 export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProps) {
-  const { user } = useAuth()
+  const { user, role } = useAuth()
+  const isAdmin = role === 'admin'
   const { refreshUnreadPrivateCount } = useNotifications()
 
   const [members, setMembers] = useState<MemberDirectoryItem[]>([])
@@ -40,6 +43,8 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
   const [loading, setLoading] = useState(true)
   const [loadingThread, setLoadingThread] = useState(false)
   const [sending, setSending] = useState(false)
+  const [messageToDelete, setMessageToDelete] = useState<PrivateMessage | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
 
@@ -145,12 +150,39 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
           }
         },
       )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'private_messages' },
+        (payload) => {
+          const deletedId = (payload.old as { id?: string } | null)?.id
+          if (deletedId) {
+            setConversation((prev) => prev.filter((m) => m.id !== deletedId))
+            setAllMessages((prev) => prev.filter((m) => m.id !== deletedId))
+          }
+        },
+      )
       .subscribe()
 
     return () => {
       void supabase.removeChannel(channel)
     }
   }, [refreshUnreadPrivateCount, selectedPeerId, user?.id])
+
+  async function handleConfirmDelete() {
+    if (!user || !messageToDelete) return
+    try {
+      setDeleting(true)
+      setError(null)
+      await deletePrivateMessage(user.id, messageToDelete.id)
+      setConversation((prev) => prev.filter((m) => m.id !== messageToDelete.id))
+      setAllMessages((prev) => prev.filter((m) => m.id !== messageToDelete.id))
+      setMessageToDelete(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete message.')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const memberProfileMap = useMemo(() => {
     const map = new Map<string, MemberDirectoryItem>()
@@ -409,14 +441,27 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
                               </span>
                             )}
                           </div>
-                          <div
-                            className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed border ${
-                              isSelf
-                                ? 'bg-gradient-to-br from-violet-600/80 to-indigo-600/80 border-white/25 text-white'
-                                : 'bg-white/10 border-white/20 text-slate-100'
-                            }`}
-                          >
-                            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                          <div className={`flex items-start gap-1.5 ${isSelf ? 'flex-row-reverse' : 'flex-row'}`}>
+                            <div
+                              className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed border ${
+                                isSelf
+                                  ? 'bg-gradient-to-br from-violet-600/80 to-indigo-600/80 border-white/25 text-white'
+                                  : 'bg-white/10 border-white/20 text-slate-100'
+                              }`}
+                            >
+                              <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                            </div>
+                            {(isSelf || isAdmin) && (
+                              <button
+                                type="button"
+                                onClick={() => setMessageToDelete(msg)}
+                                className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full text-slate-300 hover:text-rose-200 hover:bg-rose-500/25 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                                title={isSelf ? 'Delete my message' : 'Delete message (Admin)'}
+                                aria-label="Delete message"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                           <span className="text-[10px] text-slate-400 mt-1 px-1">
                             {new Date(msg.created_at).toLocaleTimeString([], {
@@ -451,6 +496,19 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
                   <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>
                 </Button>
               </form>
+              <ConfirmDialog
+                isOpen={Boolean(messageToDelete)}
+                onClose={() => setMessageToDelete(null)}
+                onConfirm={handleConfirmDelete}
+                title="Delete Private Message"
+                recordLabel={
+                  messageToDelete
+                    ? `"${messageToDelete.content.slice(0, 60)}"`
+                    : ''
+                }
+                description="This will permanently delete this message for both participants."
+                loading={deleting}
+              />
             </>
           )}
         </Card>
