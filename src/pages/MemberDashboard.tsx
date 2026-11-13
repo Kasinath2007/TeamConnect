@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Camera,
@@ -9,7 +9,6 @@ import {
   FolderKanban,
   IdCard,
   KeyRound,
-  LogOut,
   Pencil,
   Shield,
   Trash2,
@@ -53,8 +52,7 @@ import type { PublicTeamOption } from '../types/database'
 import { getUserDisplayName } from '../types/auth'
 
 export default function MemberDashboard() {
-  const { user, profile, avatarUrl, refreshProfile, updatePassword, signOut } = useAuth()
-  const navigate = useNavigate()
+  const { user, profile, avatarUrl, refreshProfile, updatePassword } = useAuth()
 
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [memberDetail, setMemberDetail] = useState<MemberDetailData | null>(null)
@@ -318,11 +316,6 @@ export default function MemberDashboard() {
     }
   }
 
-  async function handleLogout() {
-    await signOut()
-    navigate('/login', { replace: true })
-  }
-
   if (loading) {
     return <PageLoadingSkeleton cards={4} />
   }
@@ -380,14 +373,6 @@ export default function MemberDashboard() {
             onClick={() => setPasswordOpen(true)}
           >
             Change Password
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<LogOut className="w-4 h-4" />}
-            onClick={() => void handleLogout()}
-          >
-            Logout
           </Button>
         </div>
       </div>

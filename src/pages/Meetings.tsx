@@ -145,14 +145,14 @@ export default function Meetings() {
   }, [handleJoinRoom, roomParam, connectionInfo, connectingRoom])
 
   // Leave active meeting room
-  const handleLeaveRoom = () => {
+  const handleLeaveRoom = useCallback(() => {
     setActiveRoomName(null)
     setConnectionInfo(null)
     setActiveMeetingRecord(null)
     setJoinError(null)
     setSearchParams({})
     void loadMeetingsData()
-  }
+  }, [loadMeetingsData, setSearchParams])
 
   // Start instant meeting
   const handleStartInstant = async () => {
@@ -626,6 +626,25 @@ export default function Meetings() {
           {/* 5. History Tab */}
           {activeTab === 'history' && (
             <div className="space-y-4">
+              {/* 7-Day Automatic Retention Notice Banner */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-900/30 via-indigo-900/20 to-purple-900/30 border border-violet-500/30 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-white">7-Day Meeting Retention Policy</h4>
+                    <p className="text-[11px] sm:text-xs text-slate-300">
+                      Completed meeting history is retained for 7 days and then automatically deleted by the system.
+                    </p>
+                  </div>
+                </div>
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs text-violet-200 font-mono shrink-0">
+                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                  <span>Auto-cleanup Active</span>
+                </div>
+              </div>
+
               {filteredHistory.length === 0 ? (
                 <EmptyState
                   icon={Clock}
@@ -687,6 +706,12 @@ function MeetingCard({
   const isLive = meeting.status === 'live'
   const isEnded = meeting.status === 'ended' || meeting.status === 'cancelled'
 
+  // 7-day automatic retention calculation for ended meetings
+  const endedDate = meeting.ended_at ? new Date(meeting.ended_at) : new Date(meeting.scheduled_start)
+  const expirationDate = new Date(endedDate.getTime() + 7 * 24 * 60 * 60 * 1000)
+  const msRemaining = expirationDate.getTime() - Date.now()
+  const daysRemaining = Math.max(0, Math.ceil(msRemaining / (1000 * 60 * 60 * 24)))
+
   const handleEnd = async () => {
     if (!window.confirm(`End "${meeting.title}" for all participants?`)) return
     await endMeetingRoom(meeting.id, meeting.room_name)
@@ -711,6 +736,20 @@ function MeetingCard({
             ) : (
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/25 border border-violet-400/30 text-violet-300">
                 SCHEDULED
+              </span>
+            )}
+
+            {isEnded && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 ${
+                  daysRemaining <= 1
+                    ? 'bg-rose-500/20 border border-rose-500/40 text-rose-300'
+                    : 'bg-violet-500/20 border border-violet-400/30 text-violet-300'
+                }`}
+                title={`Will be deleted on ${expirationDate.toLocaleDateString()}`}
+              >
+                <Clock className="w-2.5 h-2.5" />
+                {daysRemaining <= 0 ? 'Deleting today' : daysRemaining === 1 ? '1 day left' : `${daysRemaining} days left`}
               </span>
             )}
 
@@ -790,6 +829,16 @@ function MeetingCard({
             {meeting.duration_minutes}m
           </span>
         </div>
+
+        {/* 7-day Retention Info for Ended Meetings */}
+        {isEnded && (
+          <div className="mb-3 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] flex items-center justify-between text-slate-300">
+            <span className="text-slate-400">Auto-deletes on:</span>
+            <span className="font-medium text-violet-300 font-mono">
+              {expirationDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Action Buttons */}

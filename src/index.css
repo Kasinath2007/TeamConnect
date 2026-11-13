@@ -775,17 +775,30 @@ html[data-theme='dark'] body {
 }
 
 html[data-theme='light'] .tc-notif-dropdown {
-  background: rgba(255, 255, 255, 0.96) !important;
-  border-color: rgba(226, 232, 240, 0.95) !important;
-  box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.22) !important;
+  background: linear-gradient(
+    155deg,
+    rgba(248, 246, 255, 0.95) 0%,
+    rgba(240, 243, 255, 0.96) 50%,
+    rgba(235, 242, 254, 0.97) 100%
+  ) !important;
+  border-color: rgba(139, 92, 246, 0.28) !important;
+  box-shadow:
+    0 24px 60px -15px rgba(79, 70, 229, 0.16),
+    0 0 35px rgba(167, 139, 250, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
   color: #0f172a !important;
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   html[data-theme='light'] .tc-notif-dropdown {
-    background: rgba(255, 255, 255, 0.94) !important;
-    backdrop-filter: blur(28px) saturate(190%);
-    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    background: linear-gradient(
+      155deg,
+      rgba(248, 246, 255, 0.92) 0%,
+      rgba(240, 243, 255, 0.94) 50%,
+      rgba(235, 242, 254, 0.96) 100%
+    ) !important;
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
   }
 }
 

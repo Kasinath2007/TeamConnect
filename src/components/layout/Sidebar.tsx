@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   Users,
@@ -11,7 +11,6 @@ import {
   Info,
   Lock,
   Settings2,
-  LogOut,
   X,
   Menu,
 } from 'lucide-react'
@@ -27,8 +26,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
-  const { user, profile, avatarUrl, role, signOut } = useAuth()
-  const navigate = useNavigate()
+  const { user, profile, avatarUrl, role } = useAuth()
   const location = useLocation()
   const desktopNav = useSlidingIndicator(`${location.pathname}:${isOpen}`)
   const mobileDock = useSlidingIndicator(location.pathname)
@@ -72,12 +70,6 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
         { to: '/teams', icon: UsersRound, label: 'Teams' },
         { to: '/chat', icon: MessageSquare, label: 'Chat' },
       ]
-
-  async function handleLogout() {
-    onClose()
-    await signOut()
-    navigate('/login', { replace: true })
-  }
 
   return (
     <>
@@ -138,15 +130,6 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
                 <span>{item.label}</span>
               </NavLink>
             ))}
-
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="group relative z-10 tc-nav-pressable w-full flex items-center gap-3 px-3.5 py-2.5 rounded-full text-sm font-medium text-slate-100/90 hover:bg-rose-500/25 hover:text-white border border-transparent hover:border-rose-300/40 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
-            >
-              <LogOut className="w-5 h-5 shrink-0 tc-icon-interactive" />
-              <span>Logout</span>
-            </button>
 
             {desktopNav.rect.visible && (
               <span
