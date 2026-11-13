@@ -748,58 +748,82 @@ html[data-theme='dark'] body {
 
 .tc-notif-dropdown {
   background: linear-gradient(
-    145deg,
-    rgba(22, 20, 56, 0.94) 0%,
-    rgba(12, 16, 42, 0.96) 55%,
-    rgba(8, 11, 28, 0.98) 100%
+    155deg,
+    rgba(22, 19, 58, 0.94) 0%,
+    rgba(12, 16, 44, 0.96) 50%,
+    rgba(7, 10, 30, 0.98) 100%
   ) !important;
-  border-color: rgba(139, 92, 246, 0.3) !important;
+  border: 1px solid rgba(139, 92, 246, 0.35) !important;
   box-shadow:
     0 28px 70px -16px rgba(0, 0, 0, 0.92),
-    0 0 35px rgba(139, 92, 246, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+    0 0 40px rgba(124, 58, 237, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.2) !important;
   color: #f8fafc !important;
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .tc-notif-dropdown {
     background: linear-gradient(
-      145deg,
-      rgba(22, 20, 56, 0.92) 0%,
-      rgba(12, 16, 42, 0.95) 55%,
-      rgba(8, 11, 28, 0.98) 100%
+      155deg,
+      rgba(22, 19, 58, 0.92) 0%,
+      rgba(12, 16, 44, 0.95) 50%,
+      rgba(7, 10, 30, 0.98) 100%
     ) !important;
     backdrop-filter: blur(32px) saturate(190%);
     -webkit-backdrop-filter: blur(32px) saturate(190%);
   }
 }
 
-html[data-theme='light'] .tc-notif-dropdown {
-  background: linear-gradient(
-    155deg,
-    rgba(237, 233, 254, 0.90) 0%,
-    rgba(224, 231, 255, 0.88) 50%,
-    rgba(219, 234, 254, 0.90) 100%
-  ) !important;
-  border-color: rgba(139, 92, 246, 0.35) !important;
-  box-shadow:
-    0 24px 60px -15px rgba(79, 70, 229, 0.22),
-    0 0 35px rgba(167, 139, 250, 0.16),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.75) !important;
-  color: #0f172a !important;
+/* Custom Styled Liquid Glass Scrollbars */
+.tc-scrollbar-x {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 92, 246, 0.65) rgba(12, 16, 44, 0.6);
 }
 
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  html[data-theme='light'] .tc-notif-dropdown {
-    background: linear-gradient(
-      155deg,
-      rgba(237, 233, 254, 0.86) 0%,
-      rgba(224, 231, 255, 0.84) 50%,
-      rgba(219, 234, 254, 0.86) 100%
-    ) !important;
-    backdrop-filter: blur(30px) saturate(180%);
-    -webkit-backdrop-filter: blur(30px) saturate(180%);
-  }
+.tc-scrollbar-x::-webkit-scrollbar {
+  height: 7px;
+}
+
+.tc-scrollbar-x::-webkit-scrollbar-track {
+  background: rgba(12, 16, 44, 0.65);
+  border-radius: 9999px;
+  margin: 0 4px;
+}
+
+.tc-scrollbar-x::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.8), rgba(99, 102, 241, 0.85));
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.tc-scrollbar-x::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.95);
+}
+
+.tc-scrollbar-y {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 92, 246, 0.65) rgba(12, 16, 44, 0.6);
+}
+
+.tc-scrollbar-y::-webkit-scrollbar {
+  width: 7px;
+}
+
+.tc-scrollbar-y::-webkit-scrollbar-track {
+  background: rgba(12, 16, 44, 0.65);
+  border-radius: 9999px;
+}
+
+.tc-scrollbar-y::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.8), rgba(99, 102, 241, 0.85));
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.tc-scrollbar-y::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.95);
 }
 
 html[data-theme='dark'] .liquid-orb {
