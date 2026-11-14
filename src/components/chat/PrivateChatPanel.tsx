@@ -407,6 +407,8 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
                 ) : (
                   conversation.map((msg) => {
                     const isSelf = msg.sender_id === user?.id
+                    const isRecipient = msg.recipient_id === user?.id
+                    const canDelete = isSelf || isRecipient || isAdmin
                     const sender = memberProfileMap.get(msg.sender_id)
                     const senderName =
                       sender?.full_name?.trim() ||
@@ -451,12 +453,18 @@ export default function PrivateChatPanel({ initialPeerId }: PrivateChatPanelProp
                             >
                               <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                             </div>
-                            {(isSelf || isAdmin) && (
+                            {canDelete && (
                               <button
                                 type="button"
                                 onClick={() => setMessageToDelete(msg)}
                                 className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full text-slate-300 hover:text-rose-200 hover:bg-rose-500/25 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-                                title={isSelf ? 'Delete my message' : 'Delete message (Admin)'}
+                                title={
+                                  isSelf
+                                    ? 'Delete my message'
+                                    : isAdmin
+                                    ? 'Delete message (Admin)'
+                                    : 'Delete message'
+                                }
                                 aria-label="Delete message"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />

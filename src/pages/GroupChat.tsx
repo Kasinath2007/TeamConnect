@@ -12,8 +12,8 @@ export default function GroupChat() {
   const { unreadPrivateCount } = useNotifications()
   const [backupModalOpen, setBackupModalOpen] = useState(false)
 
-  const activeTab = searchParams.get('tab') === 'dm' || searchParams.has('dm') ? 'dm' : 'group'
-  const dmPeerId = searchParams.get('dm')
+  const activeTab = searchParams.get('tab') === 'dm' || searchParams.has('dm') || searchParams.has('partner') ? 'dm' : 'group'
+  const dmPeerId = searchParams.get('dm') || searchParams.get('partner')
 
   function switchTab(tab: 'group' | 'dm') {
     if (tab === 'group') {
