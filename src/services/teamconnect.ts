@@ -2667,6 +2667,7 @@ export async function deleteInAppNotification(notificationId: string): Promise<v
     .from('in_app_notifications')
     .delete()
     .eq('id', notificationId)
+    .select('id')
   if (error) throw new Error(error.message)
 }
 

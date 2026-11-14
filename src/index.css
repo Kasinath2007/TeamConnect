@@ -493,11 +493,17 @@
     display: none;
   }
 
+  .admin-control-nav-container {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+  }
+
   .admin-control-nav-wrap {
     position: relative;
     min-width: 0;
     width: 100%;
-    border-radius: 1.5rem;
+    border-radius: 1.25rem;
   }
 
   .admin-control-nav {
@@ -505,24 +511,71 @@
     flex-wrap: nowrap;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.5rem 0.75rem 0.625rem 0.75rem;
-    scroll-padding-inline: 2.5rem;
+    padding: 0.5rem 0.625rem 0.625rem 0.625rem;
+    scroll-padding-inline: 0.75rem;
     min-width: 0;
     width: 100%;
     overflow-x: auto;
-    border-radius: 1.5rem;
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    scroll-behavior: smooth;
+    border-radius: 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.22);
     background: linear-gradient(
       135deg,
-      rgba(11, 18, 48, 0.86) 0%,
-      rgba(26, 21, 68, 0.78) 52%,
-      rgba(10, 24, 58, 0.86) 100%
+      rgba(11, 18, 48, 0.88) 0%,
+      rgba(26, 21, 68, 0.82) 52%,
+      rgba(10, 24, 58, 0.88) 100%
     );
     box-shadow:
       0 18px 42px -14px rgba(3, 6, 22, 0.74),
       0 4px 18px -6px rgba(124, 58, 237, 0.28),
       inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
       inset 0 -1px 0 rgba(34, 211, 238, 0.22);
+  }
+
+  .admin-control-nav::-webkit-scrollbar {
+    height: 5px;
+  }
+
+  .admin-control-nav::-webkit-scrollbar-track {
+    background: rgba(12, 16, 44, 0.45);
+    border-radius: 9999px;
+    margin: 0 12px;
+  }
+
+  .admin-control-nav::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, rgba(139, 92, 246, 0.75), rgba(34, 211, 238, 0.8));
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+  }
+
+  .admin-control-nav::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(90deg, rgba(167, 139, 250, 0.95), rgba(56, 189, 248, 0.95));
+  }
+
+  .light-theme .admin-control-nav {
+    background: linear-gradient(
+      135deg,
+      rgba(245, 243, 255, 0.92) 0%,
+      rgba(238, 242, 255, 0.88) 52%,
+      rgba(243, 232, 255, 0.92) 100%
+    );
+    border: 1px solid rgba(139, 92, 246, 0.28);
+    box-shadow:
+      0 12px 30px -10px rgba(109, 40, 217, 0.16),
+      0 4px 12px -4px rgba(99, 102, 241, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .light-theme .admin-control-tab {
+    color: #4b5563;
+  }
+
+  .light-theme .admin-control-tab:hover {
+    color: #1e1b4b;
+    background: rgba(139, 92, 246, 0.12);
   }
 
   @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {

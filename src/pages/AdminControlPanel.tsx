@@ -1098,7 +1098,7 @@ export default function AdminControlPanel() {
         window.matchMedia('(prefers-reduced-motion: reduce)').matches
       button.scrollIntoView({
         behavior: reduced ? 'auto' : 'smooth',
-        inline: 'nearest',
+        inline: 'center',
         block: 'nearest',
       })
     }
@@ -1127,7 +1127,7 @@ export default function AdminControlPanel() {
         window.matchMedia('(prefers-reduced-motion: reduce)').matches
       button.scrollIntoView({
         behavior: reduced ? 'auto' : 'smooth',
-        inline: 'nearest',
+        inline: 'center',
         block: 'nearest',
       })
     }
@@ -1222,42 +1222,37 @@ export default function AdminControlPanel() {
       </div>
 
       {/* Admin Control Liquid Glass Navigation Bar */}
-      <div className="admin-control-nav-wrap">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-r from-violet-600/25 via-purple-500/20 to-cyan-400/25 blur-xl opacity-85"
-        />
-        {navScrollState.canLeft && (
-          <button
-            type="button"
-            onClick={() => scrollAdminNav(-1)}
-            aria-label="Scroll navigation left"
-            className="absolute left-1 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full border border-white/30 bg-slate-950/85 backdrop-blur-md text-cyan-100 hover:text-white hover:bg-violet-600/70 shadow-lg flex items-center justify-center transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-        )}
-        {navScrollState.canRight && (
-          <button
-            type="button"
-            onClick={() => scrollAdminNav(1)}
-            aria-label="Scroll navigation right"
-            className="absolute right-1 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full border border-white/30 bg-slate-950/85 backdrop-blur-md text-cyan-100 hover:text-white hover:bg-violet-600/70 shadow-lg flex items-center justify-center transition-colors"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        )}
-        <div
-          ref={tabNavRef}
-          onWheel={(e) => {
-            if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && tabNavRef.current) {
-              tabNavRef.current.scrollLeft += e.deltaY
-            }
-          }}
-          className="admin-control-nav tc-scrollbar-x relative z-10"
-          role="tablist"
-          aria-label="Admin control sections"
+      <div className="admin-control-nav-container flex items-center gap-1.5 sm:gap-2.5 w-full">
+        <button
+          type="button"
+          onClick={() => scrollAdminNav(-1)}
+          disabled={!navScrollState.canLeft}
+          aria-label="Scroll navigation left"
+          className={`shrink-0 w-8 h-8 rounded-full border border-white/20 bg-slate-950/80 backdrop-blur-md text-cyan-200 hover:text-white hover:bg-violet-600/80 hover:border-white/40 shadow-md flex items-center justify-center transition-all ${
+            !navScrollState.canLeft
+              ? 'opacity-25 cursor-not-allowed pointer-events-none'
+              : 'opacity-90 hover:opacity-100 hover:scale-105 active:scale-95'
+          }`}
         >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+
+        <div className="admin-control-nav-wrap flex-1 min-w-0 relative">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-r from-violet-600/20 via-purple-500/15 to-cyan-400/20 blur-xl opacity-80"
+          />
+          <div
+            ref={tabNavRef}
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && tabNavRef.current) {
+                tabNavRef.current.scrollLeft += e.deltaY
+              }
+            }}
+            className="admin-control-nav tc-scrollbar-x relative z-10"
+            role="tablist"
+            aria-label="Admin control sections"
+          >
           {tabIndicatorRect.visible && (
             <span
               aria-hidden="true"
@@ -1298,6 +1293,21 @@ export default function AdminControlPanel() {
           })}
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={() => scrollAdminNav(1)}
+        disabled={!navScrollState.canRight}
+        aria-label="Scroll navigation right"
+        className={`shrink-0 w-8 h-8 rounded-full border border-white/20 bg-slate-950/80 backdrop-blur-md text-cyan-200 hover:text-white hover:bg-violet-600/80 hover:border-white/40 shadow-md flex items-center justify-center transition-all ${
+          !navScrollState.canRight
+            ? 'opacity-25 cursor-not-allowed pointer-events-none'
+            : 'opacity-90 hover:opacity-100 hover:scale-105 active:scale-95'
+        }`}
+      >
+        <ChevronRight className="w-4 h-4" />
+      </button>
+    </div>
 
       {error && (
         <ToastBanner variant="error" message={error} onDismiss={() => setError(null)} />

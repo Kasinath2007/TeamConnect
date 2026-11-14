@@ -265,14 +265,22 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, [user?.id])
 
-  const deleteNotification = useCallback(async (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id))
-    try {
-      await deleteInAppNotification(id)
-    } catch {
-      // Non-fatal
-    }
-  }, [])
+  const deleteNotification = useCallback(
+    async (id: string) => {
+      setNotifications((prev) => prev.filter((n) => n.id !== id))
+      try {
+        await deleteInAppNotification(id)
+      } catch (err) {
+        console.error('Failed to persist notification deletion:', err)
+        if (user?.id) {
+          const fresh = await fetchInAppNotifications(user.id, 50).catch(() => [])
+          setNotifications(fresh)
+        }
+        throw err
+      }
+    },
+    [user?.id],
+  )
 
   const updatePreferences = useCallback(
     async (next: NotificationPreferences) => {
