@@ -400,7 +400,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const requestPasswordReset = useCallback(async (email: string) => {
-    const redirectTo = `${window.location.origin}/reset-password`
+    const isLocalhost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    const redirectTo = isLocalhost
+      ? `${window.location.origin}/reset-password`
+      : 'https://team-connect-swart.vercel.app/reset-password'
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo,
     })

@@ -1222,13 +1222,13 @@ export default function AdminControlPanel() {
       </div>
 
       {/* Admin Control Liquid Glass Navigation Bar */}
-      <div className="admin-control-nav-container flex items-center gap-1.5 sm:gap-2.5 w-full">
+      <div className="admin-control-nav-container flex items-center gap-2 sm:gap-3 w-full">
         <button
           type="button"
           onClick={() => scrollAdminNav(-1)}
           disabled={!navScrollState.canLeft}
           aria-label="Scroll navigation left"
-          className={`shrink-0 w-8 h-8 rounded-full border border-white/20 bg-slate-950/80 backdrop-blur-md text-cyan-200 hover:text-white hover:bg-violet-600/80 hover:border-white/40 shadow-md flex items-center justify-center transition-all ${
+          className={`shrink-0 w-9 h-9 rounded-full border border-white/20 bg-slate-950/80 backdrop-blur-md text-cyan-200 hover:text-white hover:bg-violet-600/80 hover:border-white/40 shadow-md flex items-center justify-center transition-all ${
             !navScrollState.canLeft
               ? 'opacity-25 cursor-not-allowed pointer-events-none'
               : 'opacity-90 hover:opacity-100 hover:scale-105 active:scale-95'
@@ -1299,7 +1299,7 @@ export default function AdminControlPanel() {
         onClick={() => scrollAdminNav(1)}
         disabled={!navScrollState.canRight}
         aria-label="Scroll navigation right"
-        className={`shrink-0 w-8 h-8 rounded-full border border-white/20 bg-slate-950/80 backdrop-blur-md text-cyan-200 hover:text-white hover:bg-violet-600/80 hover:border-white/40 shadow-md flex items-center justify-center transition-all ${
+        className={`shrink-0 w-9 h-9 rounded-full border border-white/20 bg-slate-950/80 backdrop-blur-md text-cyan-200 hover:text-white hover:bg-violet-600/80 hover:border-white/40 shadow-md flex items-center justify-center transition-all ${
           !navScrollState.canRight
             ? 'opacity-25 cursor-not-allowed pointer-events-none'
             : 'opacity-90 hover:opacity-100 hover:scale-105 active:scale-95'

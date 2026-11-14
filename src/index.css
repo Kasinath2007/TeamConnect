@@ -494,15 +494,18 @@
   }
 
   .admin-control-nav-container {
-    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     width: 100%;
     min-width: 0;
+    position: relative;
   }
 
   .admin-control-nav-wrap {
     position: relative;
     min-width: 0;
-    width: 100%;
+    flex: 1 1 0%;
     border-radius: 1.25rem;
   }
 
@@ -510,9 +513,10 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.5rem 0.625rem 0.625rem 0.625rem;
-    scroll-padding-inline: 0.75rem;
+    justify-content: flex-start;
+    gap: 0.45rem;
+    padding: 0.5rem 1.25rem 0.75rem 1.25rem;
+    scroll-padding-inline: 1.25rem;
     min-width: 0;
     width: 100%;
     overflow-x: auto;
@@ -542,7 +546,7 @@
   .admin-control-nav::-webkit-scrollbar-track {
     background: rgba(12, 16, 44, 0.45);
     border-radius: 9999px;
-    margin: 0 12px;
+    margin: 0 16px;
   }
 
   .admin-control-nav::-webkit-scrollbar-thumb {
@@ -609,11 +613,6 @@
   }
 
   @media (min-width: 1536px) {
-    .admin-control-nav {
-      justify-content: space-between;
-      gap: 0.375rem;
-    }
-
     .admin-control-tab {
       padding: 0.5rem 0.875rem;
       font-size: 0.8125rem;
@@ -812,6 +811,29 @@ html[data-theme='dark'] body {
     0 0 40px rgba(124, 58, 237, 0.22),
     inset 0 1.5px 0 rgba(255, 255, 255, 0.2) !important;
   color: #f8fafc !important;
+}
+
+.light-theme .tc-notif-dropdown {
+  background: linear-gradient(
+    155deg,
+    rgba(245, 243, 255, 0.96) 0%,
+    rgba(238, 242, 255, 0.98) 50%,
+    rgba(243, 232, 255, 0.98) 100%
+  ) !important;
+  border: 1px solid rgba(139, 92, 246, 0.35) !important;
+  box-shadow:
+    0 24px 60px -16px rgba(109, 40, 217, 0.22),
+    0 4px 18px -4px rgba(99, 102, 241, 0.15),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95) !important;
+  color: #1e1b4b !important;
+}
+
+.light-theme .tc-notif-dropdown h3 {
+  color: #1e1b4b !important;
+}
+
+.light-theme .tc-notif-dropdown p {
+  color: #4b5563 !important;
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {

@@ -2663,12 +2663,16 @@ export async function markAllInAppNotificationsRead(userId: string): Promise<voi
 }
 
 export async function deleteInAppNotification(notificationId: string): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('in_app_notifications')
     .delete()
     .eq('id', notificationId)
     .select('id')
+
   if (error) throw new Error(error.message)
+  if (!data || data.length === 0) {
+    throw new Error('Notification deletion was not permitted or row was not found.')
+  }
 }
 
 export async function updateNotificationPreferences(

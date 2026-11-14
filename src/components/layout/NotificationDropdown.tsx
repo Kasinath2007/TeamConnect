@@ -225,6 +225,8 @@ export default function NotificationDropdown({
     setDeletingId(id)
     try {
       await deleteNotification(id)
+    } catch (err) {
+      console.error('Failed to delete notification:', err)
     } finally {
       setDeletingId(null)
     }
