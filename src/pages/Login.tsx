@@ -28,6 +28,8 @@ interface LoginLocationState {
   emailConfirmationRequired?: boolean
   teamJoined?: boolean
   teamError?: string | null
+  passwordResetSuccess?: boolean
+  openResetModal?: boolean
 }
 
 export default function Login() {
@@ -71,7 +73,25 @@ export default function Login() {
       setActiveTab('member')
       setMemberId(locationState.registeredMemberId)
     }
-  }, [locationState?.registeredMemberId])
+    if (locationState?.passwordResetSuccess) {
+      setActiveTab('admin')
+    }
+    if (locationState?.openResetModal) {
+      setResetOpen(true)
+    }
+  }, [
+    locationState?.registeredMemberId,
+    locationState?.passwordResetSuccess,
+    locationState?.openResetModal,
+  ])
+
+  useEffect(() => {
+    const hash = window.location.hash
+    const search = window.location.search
+    if (hash.includes('type=recovery') || search.includes('type=recovery')) {
+      navigate(`/reset-password${hash}${search}`, { replace: true })
+    }
+  }, [navigate])
 
   if (!loading && user && role) {
     const fromPath = (location.state as { from?: { pathname?: string; search?: string } })?.from
@@ -304,6 +324,16 @@ export default function Login() {
               Admin Login
             </button>
           </div>
+
+          {locationState?.passwordResetSuccess && (
+            <div
+              role="status"
+              className="mb-5 p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-300/45 flex items-start gap-2.5 text-sm text-emerald-100"
+            >
+              <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-300" />
+              <span>Your password has been updated successfully! Please sign in with your new password.</span>
+            </div>
+          )}
 
           {activeError && (
             <div

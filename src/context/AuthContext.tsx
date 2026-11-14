@@ -212,6 +212,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      if (event === 'PASSWORD_RECOVERY') {
+        activeUserIdRef.current = nextSession.user.id
+        setSession(nextSession)
+        setLoading(false)
+        return
+      }
+
       if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         setSession(nextSession)
         return
