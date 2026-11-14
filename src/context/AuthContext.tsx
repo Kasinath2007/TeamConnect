@@ -33,57 +33,71 @@ async function resolveSingleAvatar(rawAvatar: string | null): Promise<string | n
   }
 }
 
+const inFlightRoleAndProfile = new Map<string, Promise<AccountContextLookup>>()
+
 async function fetchRoleAndProfile(userId: string): Promise<AccountContextLookup> {
-  try {
-    const [roleRes, profileRes] = await Promise.all([
-      supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
-      supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-    ])
-
-    if (roleRes.error) {
-      return {
-        role: null,
-        profile: null,
-        avatarUrl: null,
-        error: 'Unable to verify your account role. Please try again.',
-      }
-    }
-
-    const parsedRole = parseUserRole(roleRes.data?.role)
-    if (!parsedRole) {
-      return {
-        role: null,
-        profile: null,
-        avatarUrl: null,
-        error: 'No valid role is assigned to this account. Please contact an administrator.',
-      }
-    }
-
-    const profileData = profileRes.data
-      ? {
-          ...(profileRes.data as Profile),
-          skills: Array.isArray(profileRes.data.skills) ? profileRes.data.skills : [],
-        }
-      : null
-
-    const avatarUrl = profileData?.avatar_url
-      ? await resolveSingleAvatar(profileData.avatar_url)
-      : null
-
-    return {
-      role: parsedRole,
-      profile: profileData,
-      avatarUrl,
-      error: null,
-    }
-  } catch {
-    return {
-      role: null,
-      profile: null,
-      avatarUrl: null,
-      error: 'Unable to load your workspace session. Please try again.',
-    }
+  const existing = inFlightRoleAndProfile.get(userId)
+  if (existing) {
+    return existing
   }
+
+  const promise = (async () => {
+    try {
+      const [roleRes, profileRes] = await Promise.all([
+        supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
+        supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+      ])
+
+      if (roleRes.error) {
+        return {
+          role: null,
+          profile: null,
+          avatarUrl: null,
+          error: 'Unable to verify your account role. Please try again.',
+        }
+      }
+
+      const parsedRole = parseUserRole(roleRes.data?.role)
+      if (!parsedRole) {
+        return {
+          role: null,
+          profile: null,
+          avatarUrl: null,
+          error: 'No valid role is assigned to this account. Please contact an administrator.',
+        }
+      }
+
+      const profileData = profileRes.data
+        ? {
+            ...(profileRes.data as Profile),
+            skills: Array.isArray(profileRes.data.skills) ? profileRes.data.skills : [],
+          }
+        : null
+
+      const avatarUrl = profileData?.avatar_url
+        ? await resolveSingleAvatar(profileData.avatar_url)
+        : null
+
+      return {
+        role: parsedRole,
+        profile: profileData,
+        avatarUrl,
+        error: null,
+      }
+    } catch {
+      return {
+        role: null,
+        profile: null,
+        avatarUrl: null,
+        error: 'Unable to load your workspace session. Please try again.',
+      }
+    } finally {
+      inFlightRoleAndProfile.delete(userId)
+    }
+  })()
+
+  inFlightRoleAndProfile.set(userId, promise)
+  return promise
 }
 
 async function callEdgeFunction<T>(
@@ -289,29 +303,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRoleError(null)
         setLoading(false)
 
-        // Record verified admin login using authenticated JWT via Edge Function (server timestamp)
-        try {
-          const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-          const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-          const res = await fetch(`${supabaseUrl}/functions/v1/record-login`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              apikey: publishableKey,
-              Authorization: `Bearer ${data.session.access_token}`,
-            },
-            body: JSON.stringify({ loginMethod: 'admin_email' }),
-          })
-          if (!res.ok) {
-            await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
-          }
-        } catch {
+        // Record verified admin login in background (non-blocking for instant responsiveness)
+        const accessToken = data.session.access_token
+        void (async () => {
           try {
-            await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
+            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+            const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+            const res = await fetch(`${supabaseUrl}/functions/v1/record-login`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                apikey: publishableKey,
+                Authorization: `Bearer ${accessToken}`,
+              },
+              body: JSON.stringify({ loginMethod: 'admin_email' }),
+            })
+            if (!res.ok) {
+              await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
+            }
           } catch {
-            // Non-fatal: login itself succeeded
+            try {
+              await supabase.rpc('record_login_event', { p_login_method: 'admin_email' })
+            } catch {
+              // Non-fatal: login itself succeeded
+            }
           }
-        }
+        })()
 
         return { role: 'admin', error: null }
       } finally {

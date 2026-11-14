@@ -133,8 +133,11 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
   }
 
   const handleLeave = () => {
-    leaveMeeting()
-    if (onLeave) onLeave()
+    if (onLeave) {
+      onLeave()
+    } else {
+      leaveMeeting()
+    }
   }
 
   const handleEndForAll = async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Calendar,
@@ -7,6 +7,7 @@ import {
   Check,
   Lock,
   Phone,
+  PhoneOff,
   Plus,
   RefreshCw,
   Search,
@@ -19,7 +20,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { Avatar } from '../components/ui'
+import { Avatar, ConfirmDialog } from '../components/ui'
 import CreateMeetingModal from '../components/meetings/CreateMeetingModal'
 import LiveKitMeetingRoom from '../components/meetings/LiveKitMeetingRoom'
 import { useActiveMeeting } from '../context/ActiveMeetingContext'
@@ -29,6 +30,7 @@ import {
   startInstantMeeting,
   respondToMeetingInvitation,
   endMeetingRoom,
+  deleteMeeting,
 } from '../services/meetings'
 import type { Meeting, MeetingInvitation } from '../types/database'
 
@@ -101,28 +103,37 @@ export default function Meetings() {
     void loadMeetingsData()
   }, [loadMeetingsData])
 
+  // Guard against auto-rejoining a room that the user intentionally left
+  const leftRoomRef = useRef<string | null>(null)
+
   // Join a room when roomParam changes or join is clicked
   const handleJoinRoom = useCallback(
     async (roomName: string, meetingRecord?: Meeting | null) => {
+      leftRoomRef.current = null
       setSearchParams({ room: roomName })
       await joinMeeting(roomName, meetingRecord)
     },
     [joinMeeting, setSearchParams],
   )
 
-  // Handle URL room param on mount
+  // Handle URL room param on mount / parameter change
   useEffect(() => {
     if (roomParam && activeRoomName !== roomParam && connectionState === 'idle') {
+      if (leftRoomRef.current === roomParam) {
+        // User intentionally left this room; do not auto-rejoin
+        return
+      }
       void handleJoinRoom(roomParam)
     }
   }, [handleJoinRoom, roomParam, activeRoomName, connectionState])
 
-  // Leave active meeting room
+  // Leave active meeting room cleanly without page reload or auto-rejoin
   const handleLeaveRoom = useCallback(() => {
+    leftRoomRef.current = activeRoomName || roomParam
+    setSearchParams({}, { replace: true })
     leaveMeeting()
-    setSearchParams({})
     void loadMeetingsData()
-  }, [leaveMeeting, loadMeetingsData, setSearchParams])
+  }, [activeRoomName, leaveMeeting, loadMeetingsData, roomParam, setSearchParams])
 
   // Start instant meeting
   const handleStartInstant = async () => {
@@ -670,170 +681,256 @@ function MeetingCard({
   const isLive = meeting.status === 'live'
   const isEnded = meeting.status === 'ended' || meeting.status === 'cancelled'
 
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const [isEndDialogOpen, setIsEndDialogOpen] = useState(false)
+  const [isEnding, setIsEnding] = useState(false)
+
   // 7-day automatic retention calculation for ended meetings
   const endedDate = meeting.ended_at ? new Date(meeting.ended_at) : new Date(meeting.scheduled_start)
   const expirationDate = new Date(endedDate.getTime() + 7 * 24 * 60 * 60 * 1000)
   const msRemaining = expirationDate.getTime() - Date.now()
   const daysRemaining = Math.max(0, Math.ceil(msRemaining / (1000 * 60 * 60 * 24)))
 
-  const handleEnd = async () => {
-    if (!window.confirm(`End "${meeting.title}" for all participants?`)) return
-    await endMeetingRoom(meeting.id, meeting.room_name)
-    onRefresh()
+  const handleConfirmEnd = async () => {
+    setIsEnding(true)
+    try {
+      await endMeetingRoom(meeting.id, meeting.room_name)
+      setIsEndDialogOpen(false)
+      onRefresh()
+    } catch (err: unknown) {
+      console.error('Failed to end meeting room:', err)
+    } finally {
+      setIsEnding(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    setIsDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteMeeting(meeting.id)
+      setIsDeleteDialogOpen(false)
+      onRefresh()
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete meeting'
+      setDeleteError(msg)
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   return (
-    <div className="glass-navy rounded-3xl p-5 border border-white/15 shadow-xl flex flex-col justify-between hover:border-violet-400/40 transition-all group">
-      <div>
-        {/* Status & Scope Badges */}
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {isLive ? (
-              <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                LIVE NOW
-              </span>
-            ) : isEnded ? (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-300">
-                ENDED
-              </span>
-            ) : (
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/25 border border-violet-400/30 text-violet-300">
-                SCHEDULED
-              </span>
-            )}
+    <>
+      <div className="glass-navy rounded-3xl p-5 border border-white/15 shadow-xl flex flex-col justify-between hover:border-violet-400/40 transition-all group">
+        <div>
+          {/* Status & Scope Badges */}
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {isLive ? (
+                <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                  LIVE NOW
+                </span>
+              ) : isEnded ? (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-slate-300">
+                  ENDED
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/25 border border-violet-400/30 text-violet-300">
+                  SCHEDULED
+                </span>
+              )}
 
-            {isEnded && (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 ${
-                  daysRemaining <= 1
-                    ? 'bg-rose-500/20 border border-rose-500/40 text-rose-300'
-                    : 'bg-violet-500/20 border border-violet-400/30 text-violet-300'
-                }`}
-                title={`Will be deleted on ${expirationDate.toLocaleDateString()}`}
+              {isEnded && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 ${
+                    daysRemaining <= 1
+                      ? 'bg-rose-500/20 border border-rose-500/40 text-rose-300'
+                      : 'bg-violet-500/20 border border-violet-400/30 text-violet-300'
+                  }`}
+                  title={`Will be deleted on ${expirationDate.toLocaleDateString()}`}
+                >
+                  <Clock className="w-2.5 h-2.5" />
+                  {daysRemaining <= 0 ? 'Deleting today' : daysRemaining === 1 ? '1 day left' : `${daysRemaining} days left`}
+                </span>
+              )}
+
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-slate-300">
+                {meeting.scope === 'workspace'
+                  ? 'Workspace'
+                  : meeting.scope === 'team'
+                  ? `Team: ${meeting.team?.name || 'Assigned'}`
+                  : 'Invited Only'}
+              </span>
+
+              {meeting.is_locked && (
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/20 text-amber-300 inline-flex items-center gap-1">
+                  <Lock className="w-2.5 h-2.5" /> Locked
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onCopy}
+              title="Copy meeting link"
+              className="p-1.5 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+            >
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+
+          {/* Meeting Title & Description */}
+          <h3 className="text-base font-bold text-white leading-tight line-clamp-1 mb-1">
+            {meeting.title}
+          </h3>
+          {meeting.description && (
+            <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed mb-3">
+              {meeting.description}
+            </p>
+          )}
+
+          {/* Host Info */}
+          <div className="flex items-center gap-2.5 my-3 pt-2 border-t border-white/10">
+            <Avatar
+              name={meeting.host?.full_name || 'Host'}
+              src={meeting.host?.avatar_url ?? undefined}
+              size="xs"
+            />
+            <div className="truncate">
+              <p className="text-xs font-semibold text-white truncate leading-tight">
+                {meeting.host?.full_name || 'Team Member'}
+              </p>
+              <p className="text-[10px] text-slate-400 font-mono">
+                Host ({meeting.host?.member_id || 'TC'})
+              </p>
+            </div>
+          </div>
+
+          {/* Date / Time details */}
+          <div className="flex items-center justify-between text-xs text-slate-400 mb-4">
+            <div className="flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-cyan-300" />
+              <span>
+                {new Date(meeting.scheduled_start).toLocaleDateString([], {
+                  month: 'short',
+                  day: 'numeric',
+                })}{' '}
+                at{' '}
+                {new Date(meeting.scheduled_start).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            </div>
+            <span className="font-mono text-[11px] text-slate-400">
+              {meeting.duration_minutes}m
+            </span>
+          </div>
+
+          {/* 7-day Retention Info for Ended Meetings */}
+          {isEnded && (
+            <div className="mb-3 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] flex items-center justify-between text-slate-300">
+              <span className="text-slate-400">Auto-deletes on:</span>
+              <span className="font-medium text-violet-300 font-mono">
+                {expirationDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+              </span>
+            </div>
+          )}
+
+          {deleteError && (
+            <p className="mb-2 text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2 py-1 rounded-lg">
+              {deleteError}
+            </p>
+          )}
+        </div>
+
+        {/* Action Buttons */}
+        {!isEnded ? (
+          <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+            <button
+              type="button"
+              onClick={onJoin}
+              className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md ${
+                isLive
+                  ? 'bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white shadow-rose-500/30'
+                  : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-violet-500/25'
+              }`}
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>{isLive ? 'Join Live Room' : 'Enter Meeting'}</span>
+            </button>
+
+            {isHost && isLive && (
+              <button
+                type="button"
+                onClick={() => setIsEndDialogOpen(true)}
+                title="End meeting for all participants"
+                className="p-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors"
               >
-                <Clock className="w-2.5 h-2.5" />
-                {daysRemaining <= 0 ? 'Deleting today' : daysRemaining === 1 ? '1 day left' : `${daysRemaining} days left`}
-              </span>
+                <PhoneOff className="w-3.5 h-3.5" />
+              </button>
             )}
 
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/5 border border-white/10 text-slate-300">
-              {meeting.scope === 'workspace'
-                ? 'Workspace'
-                : meeting.scope === 'team'
-                ? `Team: ${meeting.team?.name || 'Assigned'}`
-                : 'Invited Only'}
-            </span>
-
-            {meeting.is_locked && (
-              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/20 text-amber-300 inline-flex items-center gap-1">
-                <Lock className="w-2.5 h-2.5" /> Locked
-              </span>
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => setIsDeleteDialogOpen(true)}
+                title="Delete meeting record"
+                className="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={onCopy}
-            title="Copy meeting link"
-            className="p-1.5 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
-          >
-            {copied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
-
-        {/* Meeting Title & Description */}
-        <h3 className="text-base font-bold text-white leading-tight line-clamp-1 mb-1">
-          {meeting.title}
-        </h3>
-        {meeting.description && (
-          <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed mb-3">
-            {meeting.description}
-          </p>
-        )}
-
-        {/* Host Info */}
-        <div className="flex items-center gap-2.5 my-3 pt-2 border-t border-white/10">
-          <Avatar
-            name={meeting.host?.full_name || 'Host'}
-            src={meeting.host?.avatar_url ?? undefined}
-            size="xs"
-          />
-          <div className="truncate">
-            <p className="text-xs font-semibold text-white truncate leading-tight">
-              {meeting.host?.full_name || 'Team Member'}
-            </p>
-            <p className="text-[10px] text-slate-400 font-mono">
-              Host ({meeting.host?.member_id || 'TC'})
-            </p>
-          </div>
-        </div>
-
-        {/* Date / Time details */}
-        <div className="flex items-center justify-between text-xs text-slate-400 mb-4">
-          <div className="flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-cyan-300" />
-            <span>
-              {new Date(meeting.scheduled_start).toLocaleDateString([], {
-                month: 'short',
-                day: 'numeric',
-              })}{' '}
-              at{' '}
-              {new Date(meeting.scheduled_start).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </span>
-          </div>
-          <span className="font-mono text-[11px] text-slate-400">
-            {meeting.duration_minutes}m
-          </span>
-        </div>
-
-        {/* 7-day Retention Info for Ended Meetings */}
-        {isEnded && (
-          <div className="mb-3 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-[11px] flex items-center justify-between text-slate-300">
-            <span className="text-slate-400">Auto-deletes on:</span>
-            <span className="font-medium text-violet-300 font-mono">
-              {expirationDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
-            </span>
-          </div>
+        ) : (
+          isHost && (
+            <div className="flex items-center justify-end pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setIsDeleteDialogOpen(true)}
+                title="Delete meeting record"
+                className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Record</span>
+              </button>
+            </div>
+          )
         )}
       </div>
 
-      {/* Action Buttons */}
-      {!isEnded && (
-        <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-          <button
-            type="button"
-            onClick={onJoin}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md ${
-              isLive
-                ? 'bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white shadow-rose-500/30'
-                : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-violet-500/25'
-            }`}
-          >
-            <Video className="w-3.5 h-3.5" />
-            <span>{isLive ? 'Join Live Room' : 'Enter Meeting'}</span>
-          </button>
+      {/* Delete Meeting Confirmation Dialog (Single intentional flow: Click 1 opens modal, Click 2 confirms) */}
+      <ConfirmDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={() => !isDeleting && setIsDeleteDialogOpen(false)}
+        onConfirm={handleConfirmDelete}
+        title="Delete Meeting Record"
+        recordLabel={meeting.title}
+        description="Are you sure you want to delete this meeting? This permanently removes the meeting record and its invitations from the workspace."
+        confirmLabel="Delete Meeting"
+        loading={isDeleting}
+      />
 
-          {isHost && isLive && (
-            <button
-              type="button"
-              onClick={handleEnd}
-              title="End meeting for all"
-              className="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+      {/* End Meeting for All Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isEndDialogOpen}
+        onClose={() => !isEnding && setIsEndDialogOpen(false)}
+        onConfirm={handleConfirmEnd}
+        title="End Meeting For All"
+        recordLabel={meeting.title}
+        description="Are you sure you want to end this live meeting for all participants? All active attendees will be cleanly disconnected."
+        confirmLabel="End Meeting"
+        loading={isEnding}
+      />
+    </>
   )
 }
 

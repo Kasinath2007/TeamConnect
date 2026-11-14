@@ -224,6 +224,19 @@ export async function toggleMeetingLock(
   if (error) throw new Error(error.message)
 }
 
+export async function deleteMeeting(meetingId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from('meetings')
+    .delete()
+    .eq('id', meetingId)
+    .select('id')
+
+  if (error) throw new Error(error.message)
+  if (!data || data.length === 0) {
+    throw new Error('Meeting deletion was not permitted or record was not found.')
+  }
+}
+
 export async function endMeetingRoom(
   meetingId: string,
   roomName: string,

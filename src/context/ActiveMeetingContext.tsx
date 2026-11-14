@@ -123,6 +123,7 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
   const [isLocked, setIsLocked] = useState(false)
 
   const roomRef = useRef<Room | null>(null)
+  const isLeavingRef = useRef(false)
   const isCameraEnabledRef = useRef(isCameraEnabled)
   useEffect(() => {
     isCameraEnabledRef.current = isCameraEnabled
@@ -174,8 +175,12 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
 
   // Leave active meeting
   const leaveMeeting = useCallback(() => {
+    if (isLeavingRef.current) return
+    isLeavingRef.current = true
+
     if (roomRef.current) {
       try {
+        roomRef.current.removeAllListeners()
         roomRef.current.disconnect()
       } catch {
         // Non-fatal
@@ -202,6 +207,10 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
     setRaisedHands({})
     setActiveReactions([])
     setIsLocked(false)
+
+    setTimeout(() => {
+      isLeavingRef.current = false
+    }, 400)
   }, [])
 
   // Join a meeting room
@@ -400,6 +409,8 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
                   void newRoom.localParticipant.setMicrophoneEnabled(false)
                   setIsMicEnabled(false)
                 }
+              } else if (data.type === 'meeting_ended') {
+                leaveMeeting()
               }
             } catch {
               // Ignore
@@ -578,6 +589,15 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
   // Host Control: End Meeting For All
   const endMeetingForAll = useCallback(async () => {
     if (!activeMeeting?.id || !activeRoomName) return
+    const activeRoom = roomRef.current
+    if (activeRoom) {
+      try {
+        const payload = new TextEncoder().encode(JSON.stringify({ type: 'meeting_ended' }))
+        await activeRoom.localParticipant.publishData(payload, { reliable: true })
+      } catch {
+        // Non-fatal
+      }
+    }
     await endMeetingRoom(activeMeeting.id, activeRoomName)
     leaveMeeting()
   }, [activeMeeting?.id, activeRoomName, leaveMeeting])
