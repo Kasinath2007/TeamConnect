@@ -145,6 +145,55 @@ Deno.serve(async (req: Request) => {
         await roomService.mutePublishedTrack(effectiveRoomName, targetIdentity, trackSid, Boolean(muted))
         return jsonResponse({ success: true, message: 'Track mute status updated' })
       }
+
+      if (action === 'mute-all') {
+        const participants = await roomService.listParticipants(effectiveRoomName)
+        let mutedCount = 0
+        for (const p of participants) {
+          // Never mute the meeting host / caller
+          if (p.identity === user.id) continue
+          for (const trk of p.tracks || []) {
+            const isAudio =
+              trk.type === 0 ||
+              String(trk.type).toUpperCase() === 'AUDIO' ||
+              trk.source === 1 ||
+              String(trk.source).toUpperCase() === 'MICROPHONE'
+            if (isAudio && !trk.muted) {
+              try {
+                await roomService.mutePublishedTrack(effectiveRoomName, p.identity, trk.sid, true)
+                mutedCount++
+              } catch (muteErr) {
+                console.warn(`Could not mute track ${trk.sid} for ${p.identity}:`, muteErr)
+              }
+            }
+          }
+        }
+
+        // Save mute policy in LiveKit room metadata for late joiners
+        try {
+          await roomService.updateRoomMetadata(
+            effectiveRoomName,
+            JSON.stringify({ muted_all_at: Date.now(), muted_by: user.id }),
+          )
+        } catch {
+          // Non-fatal if room metadata update fails
+        }
+
+        // Broadcast reliable data packet to room so client UIs immediately update local mic state
+        try {
+          const encoder = new TextEncoder()
+          const payload = encoder.encode(JSON.stringify({ type: 'host_mute_all', mutedBy: user.id }))
+          await roomService.sendData(effectiveRoomName, payload, 0 /* DataPacket_Kind.RELIABLE */)
+        } catch (dataErr) {
+          console.warn('Could not broadcast mute data packet:', dataErr)
+        }
+
+        return jsonResponse({
+          success: true,
+          message: `Muted ${mutedCount} participant audio track(s)`,
+          mutedCount,
+        })
+      }
     }
 
     // 6. Access control for joining
@@ -245,6 +294,23 @@ Deno.serve(async (req: Request) => {
 
     const jwtToken = await at.toJwt()
 
+    // Check if room has an active mute policy for non-hosts
+    let mutedOnJoin = false
+    if (!isHost) {
+      try {
+        const roomService = new RoomServiceClient(livekitUrl, livekitApiKey, livekitApiSecret)
+        const rooms = await roomService.listRooms([effectiveRoomName])
+        if (rooms && rooms.length > 0 && rooms[0].metadata) {
+          const roomMeta = JSON.parse(rooms[0].metadata)
+          if (roomMeta.muted_all_at) {
+            mutedOnJoin = true
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
     return jsonResponse({
       success: true,
       token: jwtToken,
@@ -254,6 +320,7 @@ Deno.serve(async (req: Request) => {
       meeting: meeting || null,
       identity: user.id,
       displayName,
+      mutedOnJoin,
     })
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err)

@@ -24,6 +24,7 @@ import {
   VolumeX,
   Pin,
   PinOff,
+  Loader2,
 } from 'lucide-react'
 import { Track } from 'livekit-client'
 import { useAuth } from '../../hooks/useAuth'
@@ -77,7 +78,19 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
   // Layout mode: 'grid' vs 'speaker'
   const [layoutMode, setLayoutMode] = useState<'grid' | 'speaker'>('grid')
   const [pinnedParticipantId, setPinnedParticipantId] = useState<string | null>(null)
+
+  // Screen share presentation stage state
+  const [isPresentationExpanded, setIsPresentationExpanded] = useState(false)
+  const [selectedScreenIndex, setSelectedScreenIndex] = useState(0)
+
+  // Fullscreen state: Native + CSS fallback
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isCssFullscreen, setIsCssFullscreen] = useState(false)
+
+  // Host Controls state
+  const [isMutingAll, setIsMutingAll] = useState(false)
+  const [muteAllStatus, setMuteAllStatus] = useState<string | null>(null)
+  const [hostMuteNotice, setHostMuteNotice] = useState<string | null>(null)
 
   // Drawers
   const [showChat, setShowChat] = useState(false)
@@ -86,29 +99,117 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
   const [showReactionsMenu, setShowReactionsMenu] = useState(false)
   const [messageInput, setMessageInput] = useState('')
 
-  // Fullscreen toggle & listener
+  // Listen for host muted all event
   useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement))
+    const onHostMuted = () => {
+      setHostMuteNotice('The meeting host has muted all participants.')
+      setTimeout(() => setHostMuteNotice(null), 5000)
     }
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange)
-    }
+    window.addEventListener('meeting:host_muted_all', onHostMuted)
+    return () => window.removeEventListener('meeting:host_muted_all', onHostMuted)
   }, [])
 
-  const toggleFullscreen = useCallback(async () => {
-    if (!containerRef.current) return
-    try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen()
-      } else {
-        await containerRef.current.requestFullscreen()
+  // Fullscreen toggle & listener with vendor prefixes & fallback
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const doc = document as any
+      const activeEl =
+        doc.fullscreenElement ||
+        doc.webkitFullscreenElement ||
+        doc.mozFullScreenElement ||
+        doc.msFullscreenElement
+      setIsFullscreen(Boolean(activeEl))
+      if (!activeEl && !isCssFullscreen) {
+        setIsFullscreen(false)
       }
-    } catch {
-      // Non-fatal
     }
-  }, [])
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
+    document.addEventListener('mozfullscreenchange', handleFullscreenChange)
+    document.addEventListener('MSFullscreenChange', handleFullscreenChange)
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isCssFullscreen) {
+        setIsCssFullscreen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange)
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
+      document.removeEventListener('mozfullscreenchange', handleFullscreenChange)
+      document.removeEventListener('MSFullscreenChange', handleFullscreenChange)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isCssFullscreen])
+
+  const toggleFullscreen = useCallback(async () => {
+    const doc = document as any
+    const container = containerRef.current as any
+    if (!container) return
+
+    const activeEl =
+      doc.fullscreenElement ||
+      doc.webkitFullscreenElement ||
+      doc.mozFullScreenElement ||
+      doc.msFullscreenElement
+
+    if (activeEl) {
+      try {
+        if (doc.exitFullscreen) await doc.exitFullscreen()
+        else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen()
+        else if (doc.mozCancelFullScreen) await doc.mozCancelFullScreen()
+        else if (doc.msExitFullscreen) await doc.msExitFullscreen()
+      } catch {
+        // Non-fatal
+      }
+      setIsFullscreen(false)
+      setIsCssFullscreen(false)
+      return
+    }
+
+    if (isCssFullscreen) {
+      setIsCssFullscreen(false)
+      return
+    }
+
+    try {
+      if (container.requestFullscreen) {
+        await container.requestFullscreen()
+      } else if (container.webkitRequestFullscreen) {
+        await container.webkitRequestFullscreen()
+      } else if (container.mozRequestFullScreen) {
+        await container.mozRequestFullScreen()
+      } else if (container.msRequestFullscreen) {
+        await container.msRequestFullscreen()
+      } else {
+        setIsCssFullscreen(true)
+      }
+    } catch (err) {
+      console.warn('Native fullscreen not available or permitted, using viewport fullscreen:', err)
+      setIsCssFullscreen(true)
+    }
+  }, [isCssFullscreen])
+
+  const effectiveFullscreen = isFullscreen || isCssFullscreen
+
+  const handleMuteAll = async () => {
+    if (isMutingAll) return
+    setIsMutingAll(true)
+    setMuteAllStatus(null)
+    try {
+      await muteAllParticipants()
+      setMuteAllStatus('All participants have been muted.')
+      setTimeout(() => setMuteAllStatus(null), 4000)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to mute participants'
+      setMuteAllStatus(`Error: ${msg}`)
+    } finally {
+      setIsMutingAll(false)
+    }
+  }
 
   // Clear unread count when opening chat
   useEffect(() => {
@@ -201,9 +302,17 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
     <div
       ref={containerRef}
       className={`relative flex flex-col rounded-3xl overflow-hidden border border-white/20 shadow-2xl backdrop-blur-2xl bg-[#080b14]/95 transition-all ${
-        isFullscreen ? 'h-screen w-screen rounded-none border-none' : 'h-[calc(100vh-6.5rem)]'
+        effectiveFullscreen ? 'fixed inset-0 z-50 h-screen w-screen rounded-none border-none' : 'h-[calc(100vh-6.5rem)]'
       }`}
     >
+      {/* Floating Host Mute Notice */}
+      {hostMuteNotice && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-2xl bg-black/90 backdrop-blur-xl border border-amber-400/60 text-amber-200 text-xs font-semibold flex items-center gap-2 shadow-2xl z-50 animate-fade-in">
+          <VolumeX className="w-4 h-4 text-amber-400 animate-pulse" />
+          <span>{hostMuteNotice}</span>
+        </div>
+      )}
+
       {/* Top Meeting Header Bar */}
       <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/15 bg-black/40 z-20">
         <div className="flex items-center gap-3 min-w-0">
@@ -277,10 +386,11 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="p-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15 transition-all"
-            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            className="p-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15 transition-all flex items-center gap-1.5"
+            title={effectiveFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
           >
-            {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+            {effectiveFullscreen ? <Minimize className="w-4 h-4 text-cyan-300" /> : <Maximize className="w-4 h-4" />}
+            <span className="hidden sm:inline">{effectiveFullscreen ? 'Exit' : 'Fullscreen'}</span>
           </button>
 
           {/* Host Controls Button */}
@@ -353,27 +463,195 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
       <div className="relative flex-1 flex overflow-hidden">
         {/* Video Canvas Container */}
         <div className="flex-1 p-3 sm:p-4 overflow-y-auto flex flex-col justify-center items-center gap-3">
-          {/* SPEAKER VIEW MODE */}
-          {layoutMode === 'speaker' && heroTrack ? (
+          {/* SCREEN SHARING ACTIVE: DEDICATED PRESENTATION STAGE */}
+          {screenShareTracks.length > 0 ? (
+            <div className="w-full h-full flex flex-col gap-3 min-h-0">
+              {/* Presentation Main Canvas */}
+              <div
+                className={`w-full rounded-2xl overflow-hidden bg-black border border-white/20 relative shadow-2xl flex items-center justify-center transition-all duration-300 ${
+                  isPresentationExpanded ? 'flex-1 h-full min-h-0' : 'flex-1 min-h-[50vh] max-h-[72vh]'
+                }`}
+              >
+                {/* Active Screen Video */}
+                {(() => {
+                  const currentScreen = screenShareTracks[selectedScreenIndex] || screenShareTracks[0]
+                  return (
+                    <div className="w-full h-full flex items-center justify-center bg-black overflow-hidden relative">
+                      <VideoRenderer track={currentScreen.track} isScreenShare />
+
+                      {/* Presentation Overlay Header */}
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
+                        {/* Sharer identity pill */}
+                        <div className="pointer-events-auto px-3 py-1.5 rounded-xl bg-black/80 backdrop-blur-md border border-white/20 text-xs font-bold text-white flex items-center gap-2 shadow-xl">
+                          <Monitor className="w-4 h-4 text-cyan-400 animate-pulse" />
+                          <span className="text-cyan-200">
+                            {currentScreen.isLocal
+                              ? 'You are sharing your screen'
+                              : `${currentScreen.participantName}'s Screen`}
+                          </span>
+                          {currentScreen.participantMemberId && (
+                            <span className="text-[10px] text-cyan-300 font-mono">
+                              ({currentScreen.participantMemberId})
+                            </span>
+                          )}
+                          {currentScreen.isLocal && (
+                            <button
+                              type="button"
+                              onClick={() => void toggleScreenShare()}
+                              className="ml-2 px-2.5 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition-colors shadow"
+                            >
+                              Stop Sharing
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Top Right Controls: Multi-screen tabs + Expand/Minimize button */}
+                        <div className="pointer-events-auto flex items-center gap-2">
+                          {screenShareTracks.length > 1 && (
+                            <div className="flex items-center gap-1 bg-black/80 backdrop-blur-md border border-white/20 p-1 rounded-xl">
+                              {screenShareTracks.map((st, idx) => (
+                                <button
+                                  key={st.publication.trackSid || idx}
+                                  type="button"
+                                  onClick={() => setSelectedScreenIndex(idx)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                                    selectedScreenIndex === idx
+                                      ? 'bg-cyan-500 text-black'
+                                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                                  }`}
+                                >
+                                  Screen {idx + 1}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setIsPresentationExpanded((prev) => !prev)}
+                            className="p-2 rounded-xl bg-black/80 backdrop-blur-md border border-white/20 text-white hover:bg-black/95 hover:border-cyan-400 transition-all shadow-xl flex items-center gap-1.5 text-xs font-semibold"
+                            title={isPresentationExpanded ? 'Restore Normal Layout' : 'Expand Presentation (Maximize View)'}
+                          >
+                            {isPresentationExpanded ? (
+                              <>
+                                <Minimize className="w-4 h-4 text-cyan-300" />
+                                <span className="hidden sm:inline">Minimize</span>
+                              </>
+                            ) : (
+                              <>
+                                <Maximize className="w-4 h-4 text-slate-200" />
+                                <span className="hidden sm:inline">Expand</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })()}
+              </div>
+
+              {/* Participant Feeds Strip */}
+              <div
+                className={`w-full transition-all duration-300 ${
+                  isPresentationExpanded
+                    ? 'h-16 flex items-center gap-2 overflow-x-auto pb-1 px-1'
+                    : 'h-32 sm:h-36 grid-flow-col auto-cols-[160px] sm:auto-cols-[180px] grid gap-2.5 overflow-x-auto pb-1'
+                }`}
+              >
+                {videoTracks.length === 0 ? (
+                  <div className="px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-400 flex items-center gap-2">
+                    <CameraOff className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Participant cameras are off</span>
+                  </div>
+                ) : (
+                  videoTracks.map((item) => {
+                    const isSpeaking = activeSpeakerIds.includes(item.participantIdentity)
+                    const hasHandRaised = Boolean(raisedHands[item.participantIdentity])
+                    const itemReactions = activeReactions.filter(
+                      (r) => r.participantIdentity === item.participantIdentity,
+                    )
+
+                    if (isPresentationExpanded) {
+                      return (
+                        <div
+                          key={`compact-${item.participantIdentity}-${item.source}`}
+                          className={`h-14 min-w-[130px] rounded-xl overflow-hidden bg-black/80 border px-2 py-1 flex items-center gap-2 shrink-0 transition-all ${
+                            isSpeaking
+                              ? 'border-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.4)]'
+                              : 'border-white/15'
+                          }`}
+                        >
+                          <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-800 shrink-0 relative">
+                            <VideoRenderer track={item.track} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-semibold text-white truncate">
+                              {item.isLocal ? 'You' : item.participantName}
+                            </p>
+                            {hasHandRaised && (
+                              <span className="text-[9px] text-amber-300 flex items-center gap-0.5">
+                                <Hand className="w-2.5 h-2.5" /> Hand raised
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    return (
+                      <div
+                        key={`strip-${item.participantIdentity}-${item.source}`}
+                        className={`relative rounded-xl overflow-hidden bg-black/70 border transition-all flex items-center justify-center group ${
+                          hasHandRaised
+                            ? 'border-amber-400 ring-2 ring-amber-400/50'
+                            : isSpeaking
+                            ? 'border-cyan-400 shadow-[0_0_14px_rgba(34,211,238,0.4)]'
+                            : 'border-white/15 hover:border-white/40'
+                        }`}
+                      >
+                        <VideoRenderer track={item.track} />
+
+                        {/* Floating reactions */}
+                        {itemReactions.length > 0 && (
+                          <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                            {itemReactions.map((r) => (
+                              <span key={r.id} className="text-3xl animate-bounce">
+                                {r.emoji}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Hand raised badge */}
+                        {hasHandRaised && (
+                          <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-lg bg-amber-500 text-black font-bold text-[9px] flex items-center gap-1 shadow">
+                            <Hand className="w-2.5 h-2.5" />
+                            <span>Raised</span>
+                          </div>
+                        )}
+
+                        {/* Participant name badge */}
+                        <div className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg bg-black/70 backdrop-blur-md border border-white/20 text-[10px] text-white truncate max-w-[90%]">
+                          {item.isLocal ? 'You' : item.participantName}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          ) : layoutMode === 'speaker' && heroTrack ? (
             <div className="w-full h-full flex flex-col gap-3">
               {/* Hero Main Stage */}
               <div className="w-full flex-1 rounded-2xl overflow-hidden bg-black/80 border border-white/20 relative shadow-2xl flex items-center justify-center">
-                <VideoRenderer track={heroTrack.track} isScreenShare={heroTrack.source === Track.Source.ScreenShare} />
+                <VideoRenderer track={heroTrack.track} />
 
                 {/* Hero Badge & Controls */}
                 <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-xs font-bold text-white flex items-center gap-2">
-                  {heroTrack.source === Track.Source.ScreenShare ? (
-                    <>
-                      <Monitor className="w-3.5 h-3.5 text-cyan-300" />
-                      <span className="text-cyan-200">{heroTrack.participantName}&apos;s Screen</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>{heroTrack.isLocal ? 'You' : heroTrack.participantName}</span>
-                      {heroTrack.participantMemberId && (
-                        <span className="text-[10px] text-cyan-300 font-mono">({heroTrack.participantMemberId})</span>
-                      )}
-                    </>
+                  <span>{heroTrack.isLocal ? 'You' : heroTrack.participantName}</span>
+                  {heroTrack.participantMemberId && (
+                    <span className="text-[10px] text-cyan-300 font-mono">({heroTrack.participantMemberId})</span>
                   )}
                 </div>
 
@@ -426,23 +704,10 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
           ) : (
             /* GRID VIEW MODE */
             <div className="w-full h-full flex flex-col justify-center gap-3">
-              {/* Active Screen Share Hero Tile if active */}
-              {screenShareTracks.length > 0 && (
-                <div className="w-full flex-1 max-h-[68vh] rounded-2xl overflow-hidden bg-black/80 border border-white/20 relative shadow-2xl">
-                  <VideoRenderer track={screenShareTracks[0].track} isScreenShare />
-                  <div className="absolute top-3 left-3 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-xs font-bold text-cyan-300 flex items-center gap-2">
-                    <Monitor className="w-3.5 h-3.5" />
-                    <span>{screenShareTracks[0].participantName}&apos;s Screen</span>
-                  </div>
-                </div>
-              )}
-
               {/* Participant Camera Video Grid */}
               <div
                 className={`w-full grid gap-3 ${
-                  screenShareTracks.length > 0
-                    ? 'h-36 grid-flow-col auto-cols-[180px] overflow-x-auto pb-1'
-                    : videoTracks.length <= 1
+                  videoTracks.length <= 1
                     ? 'grid-cols-1 max-w-3xl h-full mx-auto'
                     : videoTracks.length === 2
                     ? 'grid-cols-1 sm:grid-cols-2 max-w-5xl h-full mx-auto'
@@ -713,19 +978,41 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
 
             <div className="space-y-3 text-xs">
               {/* Mute All Participants */}
-              <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-white">Mute All Participants</p>
-                  <p className="text-[11px] text-slate-400">Mutes microphones for all attendees</p>
+              <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold text-white">Mute All Participants</p>
+                    <p className="text-[11px] text-slate-400">Server-side mute for all attendees</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleMuteAll}
+                    disabled={isMutingAll}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      isMutingAll
+                        ? 'bg-white/5 text-slate-400 cursor-not-allowed'
+                        : 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30'
+                    }`}
+                  >
+                    {isMutingAll ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5" />
+                    )}
+                    <span>{isMutingAll ? 'Muting...' : 'Mute All'}</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={muteAllParticipants}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white transition-all flex items-center gap-1.5"
-                >
-                  <VolumeX className="w-3.5 h-3.5" />
-                  <span>Mute All</span>
-                </button>
+                {muteAllStatus && (
+                  <div
+                    className={`text-[11px] px-2.5 py-1 rounded-lg ${
+                      muteAllStatus.startsWith('Error')
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    }`}
+                  >
+                    {muteAllStatus}
+                  </div>
+                )}
               </div>
 
               {/* Lock meeting */}
@@ -857,6 +1144,20 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
           <Smile className="w-5 h-5" />
         </button>
 
+        {/* Fullscreen Mode Toggle in Bottom Bar */}
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className={`p-3 rounded-2xl border transition-all ${
+            effectiveFullscreen
+              ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)]'
+              : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
+          }`}
+          title={effectiveFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+        >
+          {effectiveFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+        </button>
+
         {/* Leave Meeting (Red button) */}
         <button
           type="button"
@@ -915,7 +1216,7 @@ function VideoRenderer({
       ref={videoRef}
       autoPlay
       playsInline
-      className={`w-full h-full ${isScreenShare ? 'object-contain' : 'object-cover'}`}
+      className={`w-full h-full ${isScreenShare ? 'object-contain bg-black' : 'object-cover'}`}
     />
   )
 }

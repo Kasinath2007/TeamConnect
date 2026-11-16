@@ -23,6 +23,7 @@ import {
   fetchMeetingMessages,
   getLiveKitToken,
   kickParticipant as apiKickParticipant,
+  muteAllMeetingParticipants,
   sendMeetingMessage,
   toggleMeetingLock as apiToggleLock,
   type LiveKitTokenResponse,
@@ -142,6 +143,56 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
     }
     return {}
   }, [])
+
+  // Helper to synchronize tracks across local and remote participants
+  const updateAllTracks = useCallback(() => {
+    const activeRoom = roomRef.current
+    if (!activeRoom) return
+    const trackList: TrackInfo[] = []
+
+    // Local tracks
+    activeRoom.localParticipant.trackPublications.forEach((pub) => {
+      if (pub.track) {
+        const meta = getParticipantMeta(activeRoom.localParticipant)
+        trackList.push({
+          participantIdentity: activeRoom.localParticipant.identity,
+          participantName: activeRoom.localParticipant.name || 'You',
+          participantMemberId: meta.member_id || '',
+          avatarUrl: meta.avatar_url || null,
+          track: pub.track,
+          publication: pub,
+          isLocal: true,
+          source: pub.source,
+        })
+      }
+    })
+
+    // Remote tracks
+    activeRoom.remoteParticipants.forEach((p) => {
+      const meta = getParticipantMeta(p)
+      p.trackPublications.forEach((pub) => {
+        if (pub.track && pub.isSubscribed) {
+          trackList.push({
+            participantIdentity: p.identity,
+            participantName: p.name || 'Participant',
+            participantMemberId: meta.member_id || '',
+            avatarUrl: meta.avatar_url || null,
+            track: pub.track,
+            publication: pub,
+            isLocal: false,
+            source: pub.source,
+          })
+        }
+      })
+    })
+
+    setTracks(trackList)
+    setParticipants([activeRoom.localParticipant, ...Array.from(activeRoom.remoteParticipants.values())])
+
+    // Synchronize local screen sharing flag
+    const hasLocalScreenShare = activeRoom.localParticipant.isScreenShareEnabled
+    setIsScreenSharing(hasLocalScreenShare)
+  }, [getParticipantMeta])
 
   // Visibility and tab switching resilience
   useEffect(() => {
@@ -271,50 +322,6 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
 
         roomRef.current = newRoom
 
-        const updateAllTracks = () => {
-          if (!newRoom) return
-          const trackList: TrackInfo[] = []
-
-          // Local tracks
-          newRoom.localParticipant.trackPublications.forEach((pub) => {
-            if (pub.track) {
-              const meta = getParticipantMeta(newRoom.localParticipant)
-              trackList.push({
-                participantIdentity: newRoom.localParticipant.identity,
-                participantName: newRoom.localParticipant.name || 'You',
-                participantMemberId: meta.member_id || '',
-                avatarUrl: meta.avatar_url || null,
-                track: pub.track,
-                publication: pub,
-                isLocal: true,
-                source: pub.source,
-              })
-            }
-          })
-
-          // Remote tracks
-          newRoom.remoteParticipants.forEach((p) => {
-            const meta = getParticipantMeta(p)
-            p.trackPublications.forEach((pub) => {
-              if (pub.track && pub.isSubscribed) {
-                trackList.push({
-                  participantIdentity: p.identity,
-                  participantName: p.name || 'Participant',
-                  participantMemberId: meta.member_id || '',
-                  avatarUrl: meta.avatar_url || null,
-                  track: pub.track,
-                  publication: pub,
-                  isLocal: false,
-                  source: pub.source,
-                })
-              }
-            })
-          })
-
-          setTracks(trackList)
-          setParticipants([newRoom.localParticipant, ...Array.from(newRoom.remoteParticipants.values())])
-        }
-
         newRoom
           .on(RoomEvent.Connected, () => {
             setIsConnecting(false)
@@ -322,8 +329,13 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
             setRoom(newRoom)
             updateAllTracks()
 
-            // Enable camera & mic by default
-            void newRoom.localParticipant.setMicrophoneEnabled(true).catch(() => setIsMicEnabled(false))
+            // Handle default mic state (if room has active mute policy and user is not host, start muted)
+            if (tokenRes.mutedOnJoin && !tokenRes.isHost) {
+              setIsMicEnabled(false)
+              void newRoom.localParticipant.setMicrophoneEnabled(false)
+            } else {
+              void newRoom.localParticipant.setMicrophoneEnabled(true).catch(() => setIsMicEnabled(false))
+            }
             void newRoom.localParticipant.setCameraEnabled(true).catch(() => setIsCameraEnabled(false))
           })
           .on(RoomEvent.Reconnecting, () => {
@@ -345,11 +357,28 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
             updateAllTracks()
           })
           .on(RoomEvent.TrackUnsubscribed, (track: Track) => {
-            track.detach()
+            const elements = track.detach()
+            elements.forEach((el) => {
+              if (el.parentNode) el.parentNode.removeChild(el)
+            })
             updateAllTracks()
           })
-          .on(RoomEvent.LocalTrackPublished, updateAllTracks)
-          .on(RoomEvent.LocalTrackUnpublished, updateAllTracks)
+          .on(RoomEvent.TrackPublished, updateAllTracks)
+          .on(RoomEvent.TrackUnpublished, updateAllTracks)
+          .on(RoomEvent.TrackMuted, updateAllTracks)
+          .on(RoomEvent.TrackUnmuted, updateAllTracks)
+          .on(RoomEvent.LocalTrackPublished, (pub) => {
+            if (pub.source === Track.Source.ScreenShare) {
+              setIsScreenSharing(true)
+            }
+            updateAllTracks()
+          })
+          .on(RoomEvent.LocalTrackUnpublished, (pub) => {
+            if (pub.source === Track.Source.ScreenShare) {
+              setIsScreenSharing(false)
+            }
+            updateAllTracks()
+          })
           .on(RoomEvent.ParticipantConnected, updateAllTracks)
           .on(RoomEvent.ParticipantDisconnected, (p: RemoteParticipant) => {
             updateAllTracks()
@@ -362,6 +391,17 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
           })
           .on(RoomEvent.ActiveSpeakersChanged, (speakers: Participant[]) => {
             setActiveSpeakerIds(speakers.map((s) => s.identity))
+          })
+          .on(RoomEvent.RoomMetadataChanged, (metadata: string) => {
+            try {
+              const parsed = JSON.parse(metadata)
+              if (parsed.muted_all_at && !tokenRes.isHost) {
+                void newRoom.localParticipant.setMicrophoneEnabled(false)
+                setIsMicEnabled(false)
+              }
+            } catch {
+              // Ignore
+            }
           })
           .on(RoomEvent.DataReceived, (payload: Uint8Array, participant?: RemoteParticipant) => {
             try {
@@ -408,7 +448,9 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
                 if (!tokenRes.isHost) {
                   void newRoom.localParticipant.setMicrophoneEnabled(false)
                   setIsMicEnabled(false)
+                  window.dispatchEvent(new CustomEvent('meeting:host_muted_all'))
                 }
+                updateAllTracks()
               } else if (data.type === 'meeting_ended') {
                 leaveMeeting()
               }
@@ -478,12 +520,25 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
     if (!activeRoom) return
     const nextState = !isScreenSharing
     try {
-      await activeRoom.localParticipant.setScreenShareEnabled(nextState)
-      setIsScreenSharing(nextState)
-    } catch {
+      if (nextState) {
+        await activeRoom.localParticipant.setScreenShareEnabled(true, {
+          audio: true,
+          selfBrowserSurface: 'include',
+          surfaceSwitching: 'include',
+          systemAudio: 'include',
+        })
+        setIsScreenSharing(true)
+      } else {
+        await activeRoom.localParticipant.setScreenShareEnabled(false)
+        setIsScreenSharing(false)
+      }
+      updateAllTracks()
+    } catch (err) {
+      console.warn('Screen share toggle ended or cancelled:', err)
       setIsScreenSharing(false)
+      updateAllTracks()
     }
-  }, [isScreenSharing])
+  }, [isScreenSharing, updateAllTracks])
 
   // Send In-Meeting Chat Message
   const sendChatMessage = useCallback(
@@ -619,17 +674,25 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
     [activeRoomName],
   )
 
-  // Host Control: Mute All Participants
+  // Host Control: Mute All Participants (LiveKit server-side RoomService + data broadcast)
   const muteAllParticipants = useCallback(async () => {
     const activeRoom = roomRef.current
-    if (!activeRoom || !isHost) return
+    if (!activeRoom || !isHost || !activeRoomName) return
+
+    // 1. LiveKit server-side execution via Edge Function
+    await muteAllMeetingParticipants(activeRoomName, activeMeeting?.id)
+
+    // 2. Broadcast data packet so attendees update client state instantly
     try {
-      const payload = new TextEncoder().encode(JSON.stringify({ type: 'host_mute_all' }))
+      const payload = new TextEncoder().encode(JSON.stringify({ type: 'host_mute_all', mutedBy: user?.id }))
       await activeRoom.localParticipant.publishData(payload, { reliable: true })
     } catch {
       // Non-fatal
     }
-  }, [isHost])
+
+    // 3. Update all tracks state
+    updateAllTracks()
+  }, [activeMeeting?.id, activeRoomName, isHost, updateAllTracks, user?.id])
 
   // Clean up room on provider unmount (application teardown)
   useEffect(() => {

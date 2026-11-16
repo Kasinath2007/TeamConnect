@@ -27,12 +27,14 @@ export interface LiveKitTokenResponse {
   waiting?: boolean
   message?: string
   error?: string
+  mutedOnJoin?: boolean
+  mutedCount?: number
 }
 
 export async function getLiveKitToken(params: {
   roomName: string
   meetingId?: string
-  action?: 'get-token' | 'end-room' | 'mute-track' | 'remove-participant'
+  action?: 'get-token' | 'end-room' | 'mute-track' | 'remove-participant' | 'mute-all'
   targetIdentity?: string
   trackSid?: string
   muted?: boolean
@@ -272,6 +274,22 @@ export async function muteParticipantTrack(
     trackSid,
     muted,
   })
+}
+
+export async function muteAllMeetingParticipants(
+  roomName: string,
+  meetingId?: string,
+): Promise<{ success: boolean; message: string; mutedCount?: number }> {
+  const result = await getLiveKitToken({
+    roomName,
+    meetingId,
+    action: 'mute-all',
+  })
+  return {
+    success: result.success ?? true,
+    message: result.message || 'All participants have been muted',
+    mutedCount: result.mutedCount,
+  }
 }
 
 export async function inviteMembersToMeeting(
