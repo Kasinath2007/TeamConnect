@@ -26,6 +26,8 @@ export default function Navbar({ onMenuToggle }: NavbarProps) {
     profile?.display_name?.trim() ||
     getUserDisplayName(user?.email, user?.user_metadata?.full_name)
 
+  const dashboardPath = role ? getDashboardPath(role) : '/'
+
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmed = searchQuery.trim()
@@ -50,7 +52,7 @@ export default function Navbar({ onMenuToggle }: NavbarProps) {
           >
             <Menu className="w-5 h-5 text-white tc-icon-interactive" />
           </button>
-          <Link to={getDashboardPath(role)} className="flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 rounded-xl px-1">
+          <Link to={dashboardPath} className="flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 rounded-xl px-1">
             <BrandLogo
               variant="dark"
               maxSize={40}
@@ -124,7 +126,7 @@ export default function Navbar({ onMenuToggle }: NavbarProps) {
           </div>
 
           <Link
-            to={user ? `/members/${user.id}` : getDashboardPath(role)}
+            to={user ? `/members/${user.id}` : dashboardPath}
             className="group flex items-center gap-2.5 px-2.5 py-1 rounded-full hover:bg-white/15 border border-transparent hover:border-white/25 tc-nav-pressable focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
             title="My Profile"
           >

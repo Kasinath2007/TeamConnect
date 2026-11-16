@@ -118,9 +118,10 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
         doc.webkitFullscreenElement ||
         doc.mozFullScreenElement ||
         doc.msFullscreenElement
-      setIsFullscreen(Boolean(activeEl))
-      if (!activeEl && !isCssFullscreen) {
-        setIsFullscreen(false)
+      const isNowFs = Boolean(activeEl)
+      setIsFullscreen(isNowFs)
+      if (!isNowFs) {
+        setIsCssFullscreen(false)
       }
     }
 
@@ -130,20 +131,42 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
     document.addEventListener('MSFullscreenChange', handleFullscreenChange)
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isCssFullscreen) {
-        setIsCssFullscreen(false)
+      if (e.key === 'Escape') {
+        const doc = document as any
+        const activeEl =
+          doc.fullscreenElement ||
+          doc.webkitFullscreenElement ||
+          doc.mozFullScreenElement ||
+          doc.msFullscreenElement
+
+        if (activeEl || isFullscreen || isCssFullscreen) {
+          e.preventDefault()
+          e.stopPropagation()
+          if (activeEl) {
+            try {
+              if (doc.exitFullscreen) void doc.exitFullscreen()
+              else if (doc.webkitExitFullscreen) void doc.webkitExitFullscreen()
+              else if (doc.mozCancelFullScreen) void doc.mozCancelFullScreen()
+              else if (doc.msExitFullscreen) void doc.msExitFullscreen()
+            } catch {
+              // Non-fatal
+            }
+          }
+          setIsFullscreen(false)
+          setIsCssFullscreen(false)
+        }
       }
     }
-    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown, true)
 
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
       document.removeEventListener('mozfullscreenchange', handleFullscreenChange)
       document.removeEventListener('MSFullscreenChange', handleFullscreenChange)
-      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleKeyDown, true)
     }
-  }, [isCssFullscreen])
+  }, [isFullscreen, isCssFullscreen])
 
   const toggleFullscreen = useCallback(async () => {
     const doc = document as any
@@ -355,8 +378,10 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
   return (
     <div
       ref={containerRef}
-      className={`relative flex flex-col overflow-hidden bg-[#07090e] text-white transition-all w-full h-full ${
-        effectiveFullscreen ? 'fixed inset-0 z-50 h-screen w-screen rounded-none border-none' : 'rounded-none border-none'
+      className={`flex flex-col overflow-hidden text-white transition-all ${
+        effectiveFullscreen
+          ? 'fixed inset-0 z-[100] h-screen w-screen rounded-none border-none bg-[#07090e]'
+          : 'relative w-full h-[calc(100vh-8.5rem)] rounded-3xl border border-white/20 shadow-2xl backdrop-blur-2xl bg-[#080b14]/95'
       }`}
     >
       {/* Floating Host Mute Notice */}
@@ -516,16 +541,12 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
       {/* Main Video Viewport & Drawers */}
       <div className="relative flex-1 flex overflow-hidden">
         {/* Video Canvas Container */}
-        <div className="flex-1 p-3 sm:p-4 overflow-y-auto flex flex-col justify-center items-center gap-3">
+        <div className="flex-1 p-2 sm:p-3 overflow-hidden flex flex-col justify-center items-center gap-2 min-h-0">
           {/* SCREEN SHARING ACTIVE: DEDICATED PRESENTATION STAGE */}
           {screenShareTracks.length > 0 ? (
-            <div className="w-full h-full flex flex-col gap-3 min-h-0">
+            <div className="w-full h-full flex flex-col gap-2 min-h-0">
               {/* Presentation Main Canvas */}
-              <div
-                className={`w-full rounded-2xl overflow-hidden bg-black border border-white/20 relative shadow-2xl flex items-center justify-center transition-all duration-300 ${
-                  isPresentationExpanded ? 'flex-1 h-full min-h-0' : 'flex-1 min-h-[50vh] max-h-[72vh]'
-                }`}
-              >
+              <div className="flex-1 w-full min-h-0 rounded-2xl overflow-hidden bg-black border border-white/20 relative shadow-2xl flex items-center justify-center transition-all duration-300">
                 {/* Active Screen Video */}
                 {(() => {
                   const currentScreen = screenShareTracks[selectedScreenIndex] || screenShareTracks[0]
@@ -607,10 +628,8 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
 
               {/* Participant Feeds Strip */}
               <div
-                className={`w-full transition-all duration-300 ${
-                  isPresentationExpanded
-                    ? 'h-16 flex items-center gap-2 overflow-x-auto pb-1 px-1'
-                    : 'h-32 sm:h-36 grid-flow-col auto-cols-[160px] sm:auto-cols-[180px] grid gap-2.5 overflow-x-auto pb-1'
+                className={`w-full shrink-0 transition-all duration-300 flex items-center gap-2.5 overflow-x-auto pb-1 px-1 scrollbar-thin ${
+                  isPresentationExpanded ? 'h-14' : 'h-28 sm:h-32'
                 }`}
               >
                 {participantList.map((item) => {
@@ -618,13 +637,13 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
                     return (
                       <div
                         key={`compact-${item.identity}`}
-                        className={`h-14 min-w-[130px] rounded-xl overflow-hidden bg-black/80 border px-2 py-1 flex items-center gap-2 shrink-0 transition-all ${
+                        className={`h-12 min-w-[130px] rounded-xl overflow-hidden bg-black/80 border px-2 py-1 flex items-center gap-2 shrink-0 transition-all ${
                           item.isSpeaking
                             ? 'border-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.4)]'
                             : 'border-white/15'
                         }`}
                       >
-                        <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-800 shrink-0 relative flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-800 shrink-0 relative flex items-center justify-center">
                           {item.track ? (
                             <VideoRenderer track={item.track} />
                           ) : (
@@ -653,7 +672,7 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
                   return (
                     <div
                       key={`strip-${item.identity}`}
-                      className={`relative rounded-xl overflow-hidden bg-black/70 border transition-all flex items-center justify-center group ${
+                      className={`w-36 sm:w-44 h-full shrink-0 relative rounded-xl overflow-hidden bg-black/70 border transition-all flex items-center justify-center group ${
                         item.hasHandRaised
                           ? 'border-amber-400 ring-2 ring-amber-400/50'
                           : item.isSpeaking

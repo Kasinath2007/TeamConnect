@@ -31,7 +31,7 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
   const desktopNav = useSlidingIndicator(`${location.pathname}:${isOpen}`)
   const mobileDock = useSlidingIndicator(location.pathname)
 
-  const dashboardPath = getDashboardPath(role)
+  const dashboardPath = role ? getDashboardPath(role) : '/'
   const isAdmin = role === 'admin'
   const displayName =
     profile?.full_name?.trim() ||
@@ -56,6 +56,12 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
     { to: '/chat', icon: MessageSquare, label: 'Group Chat' },
     { to: '/about', icon: Info, label: 'About Us' },
   ]
+
+  const handleNavClick = () => {
+    if (isOpen) {
+      onClose()
+    }
+  }
 
   const mobileDockItems = isAdmin
     ? [
@@ -115,7 +121,7 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
                 key={item.to}
                 to={item.to}
                 end={item.to === dashboardPath}
-                onClick={onClose}
+                onClick={handleNavClick}
                 className={({ isActive }) =>
                   `group relative z-10 tc-nav-pressable flex items-center gap-3 px-3.5 py-2.5 rounded-full text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${
                     isActive
@@ -188,7 +194,7 @@ export default function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
               key={item.to}
               to={item.to}
               end={item.to === dashboardPath}
-              onClick={onClose}
+              onClick={handleNavClick}
               className={({ isActive }) =>
                 `group relative z-10 tc-nav-pressable flex flex-col items-center justify-center py-1.5 px-1 rounded-full text-[11px] font-medium min-h-[44px] transition-all duration-200 ${
                   isActive

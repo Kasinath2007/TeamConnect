@@ -27,6 +27,7 @@ const sizes = {
 }
 
 export default function Button({
+  type = 'button',
   variant = 'primary',
   size = 'md',
   children,
@@ -36,6 +37,7 @@ export default function Button({
 }: ButtonProps) {
   return (
     <button
+      type={type}
       className={`
         group inline-flex items-center justify-center gap-2 font-medium rounded-full
         tc-btn-interactive

@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import {
   Calendar,
   Clock,
@@ -40,8 +40,9 @@ export default function Meetings() {
   const { user, profile, role } = useAuth()
   const isAdmin = role === 'admin'
 
+  const params = useParams<{ roomName?: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
-  const roomParam = searchParams.get('room')
+  const roomParam = params.roomName || searchParams.get('room')
 
   // Meeting Hub state
   const [activeTab, setActiveTab] = useState<MeetingTab>('live')
