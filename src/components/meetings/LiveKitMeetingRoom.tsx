@@ -251,21 +251,75 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
   const screenShareTracks = tracks.filter((t) => t.source === Track.Source.ScreenShare)
   const videoTracks = tracks.filter((t) => t.source === Track.Source.Camera)
 
-  // Speaker mode: determine the hero participant
-  const heroTrack = useMemo(() => {
-    if (screenShareTracks.length > 0) {
-      return screenShareTracks[0]
+  // Unified participant list ensuring all room participants have tiles (camera on OR off)
+  const participantList = useMemo(() => {
+    if (participants.length > 0) {
+      return participants.map((p) => {
+        const isLocal = p.identity === user?.id || (p as any).isLocal
+        const camTrackItem = videoTracks.find((t) => t.participantIdentity === p.identity)
+        const isSpeaking = activeSpeakerIds.includes(p.identity)
+        const hasHandRaised = Boolean(raisedHands[p.identity])
+        const itemReactions = activeReactions.filter((r) => r.participantIdentity === p.identity)
+        let memberId = ''
+        let avatarUrl: string | undefined
+        try {
+          if (p.metadata) {
+            const parsed = JSON.parse(p.metadata)
+            memberId = parsed.member_id || ''
+            avatarUrl = parsed.avatar_url
+          }
+        } catch {
+          // ignore
+        }
+        if (isLocal) {
+          memberId = memberId || user?.user_metadata?.member_id || ''
+          avatarUrl = avatarUrl || user?.user_metadata?.avatar_url
+        }
+
+        return {
+          identity: p.identity,
+          name: isLocal ? 'You' : p.name || 'Participant',
+          memberId,
+          avatarUrl,
+          isLocal,
+          track: camTrackItem?.track || null,
+          isMicrophoneEnabled: p.isMicrophoneEnabled,
+          isSpeaking,
+          hasHandRaised,
+          reactions: itemReactions,
+        }
+      })
     }
+
+    // Fallback if participants array is not yet hydrated
+    return [
+      {
+        identity: user?.id || 'me',
+        name: 'You',
+        memberId: user?.user_metadata?.member_id || '',
+        avatarUrl: user?.user_metadata?.avatar_url,
+        isLocal: true,
+        track: videoTracks.find((t) => t.isLocal)?.track || null,
+        isMicrophoneEnabled: isMicEnabled,
+        isSpeaking: false,
+        hasHandRaised: isHandRaised,
+        reactions: activeReactions.filter((r) => r.participantIdentity === (user?.id || 'me')),
+      },
+    ]
+  }, [participants, user, videoTracks, activeSpeakerIds, raisedHands, activeReactions, isMicEnabled, isHandRaised])
+
+  // Speaker mode: determine the hero participant
+  const heroParticipant = useMemo(() => {
     if (pinnedParticipantId) {
-      const pinned = videoTracks.find((t) => t.participantIdentity === pinnedParticipantId)
+      const pinned = participantList.find((p) => p.identity === pinnedParticipantId)
       if (pinned) return pinned
     }
     if (activeSpeakerIds.length > 0) {
-      const speaker = videoTracks.find((t) => t.participantIdentity === activeSpeakerIds[0])
+      const speaker = participantList.find((p) => p.identity === activeSpeakerIds[0])
       if (speaker) return speaker
     }
-    return videoTracks[0] || null
-  }, [screenShareTracks, pinnedParticipantId, videoTracks, activeSpeakerIds])
+    return participantList[0] || null
+  }, [pinnedParticipantId, activeSpeakerIds, participantList])
 
   if (isConnecting) {
     return (
@@ -301,8 +355,8 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
   return (
     <div
       ref={containerRef}
-      className={`relative flex flex-col rounded-3xl overflow-hidden border border-white/20 shadow-2xl backdrop-blur-2xl bg-[#080b14]/95 transition-all ${
-        effectiveFullscreen ? 'fixed inset-0 z-50 h-screen w-screen rounded-none border-none' : 'h-[calc(100vh-6.5rem)]'
+      className={`relative flex flex-col overflow-hidden bg-[#07090e] text-white transition-all w-full h-full ${
+        effectiveFullscreen ? 'fixed inset-0 z-50 h-screen w-screen rounded-none border-none' : 'rounded-none border-none'
       }`}
     >
       {/* Floating Host Mute Notice */}
@@ -486,8 +540,8 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
                           <Monitor className="w-4 h-4 text-cyan-400 animate-pulse" />
                           <span className="text-cyan-200">
                             {currentScreen.isLocal
-                              ? 'You are sharing your screen'
-                              : `${currentScreen.participantName}'s Screen`}
+                              ? 'You are presenting to everyone'
+                              : `${currentScreen.participantName} is presenting`}
                           </span>
                           {currentScreen.participantMemberId && (
                             <span className="text-[10px] text-cyan-300 font-mono">
@@ -559,99 +613,127 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
                     : 'h-32 sm:h-36 grid-flow-col auto-cols-[160px] sm:auto-cols-[180px] grid gap-2.5 overflow-x-auto pb-1'
                 }`}
               >
-                {videoTracks.length === 0 ? (
-                  <div className="px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-400 flex items-center gap-2">
-                    <CameraOff className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Participant cameras are off</span>
-                  </div>
-                ) : (
-                  videoTracks.map((item) => {
-                    const isSpeaking = activeSpeakerIds.includes(item.participantIdentity)
-                    const hasHandRaised = Boolean(raisedHands[item.participantIdentity])
-                    const itemReactions = activeReactions.filter(
-                      (r) => r.participantIdentity === item.participantIdentity,
-                    )
-
-                    if (isPresentationExpanded) {
-                      return (
-                        <div
-                          key={`compact-${item.participantIdentity}-${item.source}`}
-                          className={`h-14 min-w-[130px] rounded-xl overflow-hidden bg-black/80 border px-2 py-1 flex items-center gap-2 shrink-0 transition-all ${
-                            isSpeaking
-                              ? 'border-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.4)]'
-                              : 'border-white/15'
-                          }`}
-                        >
-                          <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-800 shrink-0 relative">
-                            <VideoRenderer track={item.track} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11px] font-semibold text-white truncate">
-                              {item.isLocal ? 'You' : item.participantName}
-                            </p>
-                            {hasHandRaised && (
-                              <span className="text-[9px] text-amber-300 flex items-center gap-0.5">
-                                <Hand className="w-2.5 h-2.5" /> Hand raised
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    }
-
+                {participantList.map((item) => {
+                  if (isPresentationExpanded) {
                     return (
                       <div
-                        key={`strip-${item.participantIdentity}-${item.source}`}
-                        className={`relative rounded-xl overflow-hidden bg-black/70 border transition-all flex items-center justify-center group ${
-                          hasHandRaised
-                            ? 'border-amber-400 ring-2 ring-amber-400/50'
-                            : isSpeaking
-                            ? 'border-cyan-400 shadow-[0_0_14px_rgba(34,211,238,0.4)]'
-                            : 'border-white/15 hover:border-white/40'
+                        key={`compact-${item.identity}`}
+                        className={`h-14 min-w-[130px] rounded-xl overflow-hidden bg-black/80 border px-2 py-1 flex items-center gap-2 shrink-0 transition-all ${
+                          item.isSpeaking
+                            ? 'border-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.4)]'
+                            : 'border-white/15'
                         }`}
                       >
-                        <VideoRenderer track={item.track} />
-
-                        {/* Floating reactions */}
-                        {itemReactions.length > 0 && (
-                          <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                            {itemReactions.map((r) => (
-                              <span key={r.id} className="text-3xl animate-bounce">
-                                {r.emoji}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Hand raised badge */}
-                        {hasHandRaised && (
-                          <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-lg bg-amber-500 text-black font-bold text-[9px] flex items-center gap-1 shadow">
-                            <Hand className="w-2.5 h-2.5" />
-                            <span>Raised</span>
-                          </div>
-                        )}
-
-                        {/* Participant name badge */}
-                        <div className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg bg-black/70 backdrop-blur-md border border-white/20 text-[10px] text-white truncate max-w-[90%]">
-                          {item.isLocal ? 'You' : item.participantName}
+                        <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-800 shrink-0 relative flex items-center justify-center">
+                          {item.track ? (
+                            <VideoRenderer track={item.track} />
+                          ) : (
+                            <Avatar name={item.name} src={item.avatarUrl} size="sm" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-semibold text-white truncate flex items-center gap-1">
+                            {!item.isMicrophoneEnabled ? (
+                              <MicOff className="w-2.5 h-2.5 text-rose-400 shrink-0" />
+                            ) : (
+                              <Mic className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                            )}
+                            <span className="truncate">{item.name}</span>
+                          </p>
+                          {item.hasHandRaised && (
+                            <span className="text-[9px] text-amber-300 flex items-center gap-0.5">
+                              <Hand className="w-2.5 h-2.5" /> Hand raised
+                            </span>
+                          )}
                         </div>
                       </div>
                     )
-                  })
-                )}
+                  }
+
+                  return (
+                    <div
+                      key={`strip-${item.identity}`}
+                      className={`relative rounded-xl overflow-hidden bg-black/70 border transition-all flex items-center justify-center group ${
+                        item.hasHandRaised
+                          ? 'border-amber-400 ring-2 ring-amber-400/50'
+                          : item.isSpeaking
+                          ? 'border-cyan-400 shadow-[0_0_14px_rgba(34,211,238,0.4)]'
+                          : 'border-white/15 hover:border-white/40'
+                      }`}
+                    >
+                      {item.track ? (
+                        <VideoRenderer track={item.track} />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-2 bg-gradient-to-b from-slate-900/80 to-[#0b1021]/80 select-none">
+                          <Avatar name={item.name} src={item.avatarUrl} size="md" />
+                          <span className="text-[11px] font-semibold text-slate-300 mt-1 truncate max-w-[90%]">
+                            {item.name}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Floating reactions */}
+                      {item.reactions.length > 0 && (
+                        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                          {item.reactions.map((r) => (
+                            <span key={r.id} className="text-3xl animate-bounce">
+                              {r.emoji}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Hand raised badge */}
+                      {item.hasHandRaised && (
+                        <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-lg bg-amber-500 text-black font-bold text-[9px] flex items-center gap-1 shadow">
+                          <Hand className="w-2.5 h-2.5" />
+                          <span>Raised</span>
+                        </div>
+                      )}
+
+                      {/* Participant name & mic status badge */}
+                      <div className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg bg-black/75 backdrop-blur-md border border-white/20 text-[10px] text-white truncate max-w-[90%] flex items-center gap-1">
+                        {!item.isMicrophoneEnabled ? (
+                          <MicOff className="w-2.5 h-2.5 text-rose-400 shrink-0" />
+                        ) : (
+                          <Mic className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                        )}
+                        <span className="truncate">{item.name}</span>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             </div>
-          ) : layoutMode === 'speaker' && heroTrack ? (
+          ) : layoutMode === 'speaker' && heroParticipant ? (
             <div className="w-full h-full flex flex-col gap-3">
               {/* Hero Main Stage */}
               <div className="w-full flex-1 rounded-2xl overflow-hidden bg-black/80 border border-white/20 relative shadow-2xl flex items-center justify-center">
-                <VideoRenderer track={heroTrack.track} />
+                {heroParticipant.track ? (
+                  <VideoRenderer track={heroParticipant.track} />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-b from-slate-900/90 to-[#0b1021]/90 text-center select-none">
+                    <Avatar name={heroParticipant.name} src={heroParticipant.avatarUrl} size="xl" />
+                    <span className="text-base font-bold text-white mt-3 truncate max-w-[80%]">
+                      {heroParticipant.name}
+                    </span>
+                    <span className="text-xs text-slate-400 flex items-center gap-1 mt-1">
+                      <CameraOff className="w-3.5 h-3.5 text-slate-400" />
+                      Camera off
+                    </span>
+                  </div>
+                )}
 
                 {/* Hero Badge & Controls */}
-                <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-xs font-bold text-white flex items-center gap-2">
-                  <span>{heroTrack.isLocal ? 'You' : heroTrack.participantName}</span>
-                  {heroTrack.participantMemberId && (
-                    <span className="text-[10px] text-cyan-300 font-mono">({heroTrack.participantMemberId})</span>
+                <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-black/70 backdrop-blur-md border border-white/20 text-xs font-bold text-white flex items-center gap-2">
+                  {!heroParticipant.isMicrophoneEnabled ? (
+                    <MicOff className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  ) : (
+                    <Mic className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  )}
+                  <span>{heroParticipant.name}</span>
+                  {heroParticipant.memberId && (
+                    <span className="text-[10px] text-cyan-300 font-mono">({heroParticipant.memberId})</span>
                   )}
                 </div>
 
@@ -660,13 +742,13 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
                   type="button"
                   onClick={() =>
                     setPinnedParticipantId((prev) =>
-                      prev === heroTrack.participantIdentity ? null : heroTrack.participantIdentity,
+                      prev === heroParticipant.identity ? null : heroParticipant.identity,
                     )
                   }
                   className="absolute top-3 right-3 p-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-white hover:bg-black/80 transition-all"
-                  title={pinnedParticipantId === heroTrack.participantIdentity ? 'Unpin' : 'Pin speaker'}
+                  title={pinnedParticipantId === heroParticipant.identity ? 'Unpin' : 'Pin speaker'}
                 >
-                  {pinnedParticipantId === heroTrack.participantIdentity ? (
+                  {pinnedParticipantId === heroParticipant.identity ? (
                     <PinOff className="w-4 h-4 text-cyan-300" />
                   ) : (
                     <Pin className="w-4 h-4 text-slate-300" />
@@ -675,25 +757,38 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
               </div>
 
               {/* Thumbnail Filmstrip for other participants */}
-              {videoTracks.length > 1 && (
+              {participantList.length > 1 && (
                 <div className="h-28 grid-flow-col auto-cols-[160px] grid gap-2.5 overflow-x-auto pb-1">
-                  {videoTracks
-                    .filter((t) => t.participantIdentity !== heroTrack.participantIdentity)
+                  {participantList
+                    .filter((p) => p.identity !== heroParticipant.identity)
                     .map((item) => {
-                      const isSpeaking = activeSpeakerIds.includes(item.participantIdentity)
                       return (
                         <div
-                          key={`filmstrip-${item.participantIdentity}`}
-                          onClick={() => setPinnedParticipantId(item.participantIdentity)}
+                          key={`filmstrip-${item.identity}`}
+                          onClick={() => setPinnedParticipantId(item.identity)}
                           className={`relative rounded-xl overflow-hidden bg-black/70 border cursor-pointer transition-all ${
-                            isSpeaking
+                            item.isSpeaking
                               ? 'border-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
                               : 'border-white/15 hover:border-white/40'
                           }`}
                         >
-                          <VideoRenderer track={item.track} />
-                          <div className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg bg-black/70 text-[10px] text-white truncate max-w-[90%]">
-                            {item.isLocal ? 'You' : item.participantName}
+                          {item.track ? (
+                            <VideoRenderer track={item.track} />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-2 bg-gradient-to-b from-slate-900/80 to-[#0b1021]/80 select-none">
+                              <Avatar name={item.name} src={item.avatarUrl} size="sm" />
+                              <span className="text-[10px] font-semibold text-slate-300 mt-1 truncate max-w-[90%]">
+                                {item.name}
+                              </span>
+                            </div>
+                          )}
+                          <div className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-lg bg-black/75 backdrop-blur-md text-[10px] text-white truncate max-w-[90%] flex items-center gap-1">
+                            {!item.isMicrophoneEnabled ? (
+                              <MicOff className="w-2.5 h-2.5 text-rose-400 shrink-0" />
+                            ) : (
+                              <Mic className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                            )}
+                            <span className="truncate">{item.name}</span>
                           </div>
                         </div>
                       )
@@ -703,59 +798,54 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
             </div>
           ) : (
             /* GRID VIEW MODE */
-            <div className="w-full h-full flex flex-col justify-center gap-3">
-              {/* Participant Camera Video Grid */}
+            <div className="w-full h-full flex flex-col justify-center items-center gap-3">
               <div
-                className={`w-full grid gap-3 ${
-                  videoTracks.length <= 1
-                    ? 'grid-cols-1 max-w-3xl h-full mx-auto'
-                    : videoTracks.length === 2
-                    ? 'grid-cols-1 sm:grid-cols-2 max-w-5xl h-full mx-auto'
-                    : videoTracks.length <= 4
-                    ? 'grid-cols-2 max-w-5xl h-full mx-auto'
-                    : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 h-full'
+                className={`w-full grid gap-3 items-center justify-center ${
+                  participantList.length <= 1
+                    ? 'grid-cols-1 max-w-4xl h-full mx-auto'
+                    : participantList.length === 2
+                    ? 'grid-cols-1 sm:grid-cols-2 max-w-6xl h-full mx-auto'
+                    : participantList.length <= 4
+                    ? 'grid-cols-2 max-w-6xl h-full mx-auto'
+                    : participantList.length <= 6
+                    ? 'grid-cols-2 sm:grid-cols-3 max-w-7xl h-full mx-auto'
+                    : participantList.length <= 9
+                    ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 max-w-7xl h-full mx-auto'
+                    : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 max-w-7xl h-full mx-auto'
                 }`}
               >
-                {/* Fallback avatar if no video tracks */}
-                {videoTracks.length === 0 && (
-                  <div className="flex flex-col items-center justify-center p-8 rounded-3xl bg-white/[0.04] border border-white/10 w-full h-full text-center">
-                    <Avatar
-                      name={user?.user_metadata?.full_name || 'You'}
-                      src={user?.user_metadata?.avatar_url}
-                      size="xl"
-                    />
-                    <p className="mt-4 text-sm font-bold text-white">
-                      {user?.user_metadata?.full_name || 'You'} (Camera Off)
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1">Turn on camera to broadcast video</p>
-                  </div>
-                )}
-
-                {/* Video Tiles */}
-                {videoTracks.map((item) => {
-                  const isSpeaking = activeSpeakerIds.includes(item.participantIdentity)
-                  const hasHandRaised = Boolean(raisedHands[item.participantIdentity])
-                  const itemReactions = activeReactions.filter(
-                    (r) => r.participantIdentity === item.participantIdentity,
-                  )
-
+                {/* Participant Video & Avatar Tiles */}
+                {participantList.map((item) => {
                   return (
                     <div
-                      key={`${item.participantIdentity}-${item.source}`}
-                      className={`relative rounded-2xl overflow-hidden bg-black/70 border transition-all flex items-center justify-center min-h-[140px] group ${
-                        hasHandRaised
+                      key={`grid-${item.identity}`}
+                      className={`relative rounded-2xl overflow-hidden bg-black/80 border transition-all flex items-center justify-center aspect-video group ${
+                        item.hasHandRaised
                           ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
-                          : isSpeaking
-                          ? 'border-cyan-400 shadow-[0_0_18px_rgba(34,211,238,0.4)]'
-                          : 'border-white/15'
+                          : item.isSpeaking
+                          ? 'border-cyan-400 ring-2 ring-cyan-400/50 shadow-[0_0_18px_rgba(34,211,238,0.4)]'
+                          : 'border-white/15 hover:border-white/30'
                       }`}
                     >
-                      <VideoRenderer track={item.track} />
+                      {item.track ? (
+                        <VideoRenderer track={item.track} />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-b from-slate-900/90 to-[#0b1021]/90 text-center select-none">
+                          <Avatar name={item.name} src={item.avatarUrl} size="lg" />
+                          <span className="text-xs font-semibold text-slate-300 mt-2 truncate max-w-[80%]">
+                            {item.name}
+                          </span>
+                          <span className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                            <CameraOff className="w-3 h-3 text-slate-500" />
+                            Camera off
+                          </span>
+                        </div>
+                      )}
 
                       {/* Floating Reactions on this Tile */}
-                      {itemReactions.length > 0 && (
+                      {item.reactions.length > 0 && (
                         <div className="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden">
-                          {itemReactions.map((r) => (
+                          {item.reactions.map((r) => (
                             <span
                               key={r.id}
                               className="text-4xl sm:text-5xl animate-bounce drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
@@ -767,21 +857,28 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
                       )}
 
                       {/* Hand Raised Badge */}
-                      {hasHandRaised && (
+                      {item.hasHandRaised && (
                         <div className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-xl bg-amber-500 text-black font-bold text-xs flex items-center gap-1.5 shadow-lg animate-pulse z-10">
                           <Hand className="w-3.5 h-3.5" />
                           <span>Hand Raised</span>
                         </div>
                       )}
 
-                      {/* Participant Name Badge */}
-                      <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md border border-white/20 text-xs text-white font-medium flex items-center gap-1.5 max-w-[85%] truncate z-10">
-                        <span className="truncate">
-                          {item.isLocal ? 'You' : item.participantName}
-                        </span>
-                        {item.participantMemberId && (
+                      {/* Participant Name & Mic Status Badge */}
+                      <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-white/15 text-xs text-white font-medium flex items-center gap-1.5 max-w-[85%] z-10 shadow-lg">
+                        {!item.isMicrophoneEnabled ? (
+                          <span className="p-0.5 rounded bg-rose-500/20 text-rose-400" title="Microphone muted">
+                            <MicOff className="w-3 h-3 text-rose-400" />
+                          </span>
+                        ) : (
+                          <span className="p-0.5 rounded text-emerald-400" title="Microphone active">
+                            <Mic className="w-3 h-3 text-emerald-400" />
+                          </span>
+                        )}
+                        <span className="truncate">{item.name}</span>
+                        {item.memberId && (
                           <span className="text-[10px] text-cyan-300 font-mono">
-                            ({item.participantMemberId})
+                            ({item.memberId})
                           </span>
                         )}
                       </div>
@@ -790,10 +887,10 @@ export default function LiveKitMeetingRoom({ onLeave }: LiveKitMeetingRoomProps)
                       <button
                         type="button"
                         onClick={() => {
-                          setPinnedParticipantId(item.participantIdentity)
+                          setPinnedParticipantId(item.identity)
                           setLayoutMode('speaker')
                         }}
-                        className="absolute top-2.5 left-2.5 p-1.5 rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/80"
+                        className="absolute top-2.5 left-2.5 p-1.5 rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/90 z-10"
                         title="Pin this participant"
                       >
                         <Pin className="w-3.5 h-3.5" />
@@ -1187,6 +1284,14 @@ function VideoRenderer({
 
     track.attach(el)
 
+    if (isScreenShare && track.mediaStreamTrack) {
+      try {
+        track.mediaStreamTrack.contentHint = 'detail'
+      } catch {
+        // Non-fatal
+      }
+    }
+
     const tryPlay = () => {
       if (el.paused) {
         el.play().catch(() => {})
@@ -1209,13 +1314,14 @@ function VideoRenderer({
       window.removeEventListener('focus', handleVisibility)
       track.detach(el)
     }
-  }, [track])
+  }, [track, isScreenShare])
 
   return (
     <video
       ref={videoRef}
       autoPlay
       playsInline
+      muted={track.kind === Track.Kind.Video ? true : undefined}
       className={`w-full h-full ${isScreenShare ? 'object-contain bg-black' : 'object-cover'}`}
     />
   )

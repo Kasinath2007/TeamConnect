@@ -231,6 +231,20 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
 
     if (roomRef.current) {
       try {
+        // Explicitly release hardware webcam and microphone media streams
+        const local = roomRef.current.localParticipant
+        if (local) {
+          local.trackPublications.forEach((pub) => {
+            try {
+              if (pub.track) {
+                pub.track.stop()
+                pub.track.mediaStreamTrack?.stop()
+              }
+            } catch {
+              // Ignore hardware stop errors
+            }
+          })
+        }
         roomRef.current.removeAllListeners()
         roomRef.current.disconnect()
       } catch {
@@ -526,6 +540,8 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
           selfBrowserSurface: 'include',
           surfaceSwitching: 'include',
           systemAudio: 'include',
+          resolution: { width: 1920, height: 1080, frameRate: 15 },
+          contentHint: 'detail',
         })
         setIsScreenSharing(true)
       } else {
