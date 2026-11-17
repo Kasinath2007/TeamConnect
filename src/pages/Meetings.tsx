@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Calendar,
   Clock,
@@ -36,9 +36,48 @@ import type { Meeting, MeetingInvitation } from '../types/database'
 
 type MeetingTab = 'live' | 'upcoming' | 'invitations' | 'hosted' | 'history'
 
+interface VendorFullscreenDoc extends Document {
+  webkitFullscreenElement?: Element
+  mozFullScreenElement?: Element
+  msFullscreenElement?: Element
+}
+
+interface VendorFullscreenEl extends HTMLElement {
+  webkitRequestFullscreen?: () => Promise<void>
+  mozRequestFullScreen?: () => Promise<void>
+  msRequestFullscreen?: () => Promise<void>
+}
+
+// Helper to request browser fullscreen safely on user interaction
+function requestBrowserFullscreen() {
+  try {
+    const doc = document as VendorFullscreenDoc
+    const el = document.documentElement as VendorFullscreenEl
+    const activeEl =
+      doc.fullscreenElement ||
+      doc.webkitFullscreenElement ||
+      doc.mozFullScreenElement ||
+      doc.msFullscreenElement
+    if (!activeEl) {
+      if (el.requestFullscreen) {
+        void el.requestFullscreen().catch(() => {})
+      } else if (el.webkitRequestFullscreen) {
+        void el.webkitRequestFullscreen().catch(() => {})
+      } else if (el.mozRequestFullScreen) {
+        void el.mozRequestFullScreen().catch(() => {})
+      } else if (el.msRequestFullscreen) {
+        void el.msRequestFullscreen().catch(() => {})
+      }
+    }
+  } catch {
+    // Non-fatal, falls back to immersive CSS fullscreen
+  }
+}
+
 export default function Meetings() {
   const { user, profile, role } = useAuth()
   const isAdmin = role === 'admin'
+  const navigate = useNavigate()
 
   const params = useParams<{ roomName?: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -65,6 +104,7 @@ export default function Meetings() {
     activeRoomName,
     connectionState,
     isConnecting: meetingConnecting,
+    isMinimized,
     joinMeeting,
     leaveMeeting,
   } = useActiveMeeting()
@@ -87,18 +127,13 @@ export default function Meetings() {
       )
       setHistoryMeetings(meetingsResult.history)
       setMyInvitations(invites)
-
-      // Default to upcoming if no live meetings
-      if (meetingsResult.live.length === 0 && activeTab === 'live') {
-        setActiveTab('upcoming')
-      }
     } catch {
       // Non-fatal
     } finally {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [activeTab, isAdmin, user?.id])
+  }, [isAdmin, user?.id])
 
   useEffect(() => {
     void loadMeetingsData()
@@ -111,6 +146,7 @@ export default function Meetings() {
   const handleJoinRoom = useCallback(
     async (roomName: string, meetingRecord?: Meeting | null) => {
       leftRoomRef.current = null
+      requestBrowserFullscreen()
       setSearchParams({ room: roomName })
       await joinMeeting(roomName, meetingRecord)
     },
@@ -128,17 +164,22 @@ export default function Meetings() {
     }
   }, [handleJoinRoom, roomParam, activeRoomName, connectionState])
 
-  // Leave active meeting room cleanly without page reload or auto-rejoin
-  const handleLeaveRoom = useCallback(() => {
+  // Leave active meeting room cleanly: disconnect LiveKit, reset URL, and return to Meetings hub
+  const handleLeaveRoom = useCallback(async () => {
     leftRoomRef.current = activeRoomName || roomParam
     setSearchParams({}, { replace: true })
-    leaveMeeting()
-    void loadMeetingsData()
-  }, [activeRoomName, leaveMeeting, loadMeetingsData, roomParam, setSearchParams])
+    try {
+      await leaveMeeting()
+    } finally {
+      navigate('/meetings', { replace: true })
+      void loadMeetingsData()
+    }
+  }, [activeRoomName, leaveMeeting, loadMeetingsData, navigate, roomParam, setSearchParams])
 
   // Start instant meeting
   const handleStartInstant = async () => {
     if (!user?.id || startingInstant) return
+    requestBrowserFullscreen()
     setStartingInstant(true)
     try {
       const meeting = await startInstantMeeting(
@@ -189,8 +230,8 @@ export default function Meetings() {
   const filteredHosted = useMemo(() => filterList(allHostedMeetings), [filterList, allHostedMeetings])
   const filteredHistory = useMemo(() => filterList(historyMeetings), [filterList, historyMeetings])
 
-  // If in an active connected LiveKit meeting, render full meeting room UI
-  if (activeRoomName && (connectionState === 'connected' || connectionState === 'reconnecting' || meetingConnecting)) {
+  // If in an active connected LiveKit meeting and not minimized, render full meeting room UI
+  if (!isMinimized && activeRoomName && (connectionState === 'connected' || connectionState === 'reconnecting' || meetingConnecting)) {
     return <LiveKitMeetingRoom onLeave={handleLeaveRoom} />
   }
 

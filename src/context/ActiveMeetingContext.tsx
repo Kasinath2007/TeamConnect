@@ -78,9 +78,12 @@ export interface ActiveMeetingContextValue {
   activeReactions: ReactionItem[]
   isHost: boolean
   isLocked: boolean
+  isMinimized: boolean
   joinMeeting: (roomName: string, meetingRecord?: Meeting | null) => Promise<void>
-  leaveMeeting: () => void
+  leaveMeeting: () => Promise<void>
   endMeetingForAll: () => Promise<void>
+  minimizeMeeting: () => void
+  restoreMeeting: () => Promise<void>
   toggleMic: () => Promise<void>
   toggleCamera: () => Promise<void>
   toggleScreenShare: () => Promise<void>
@@ -122,6 +125,7 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
   const [activeReactions, setActiveReactions] = useState<ReactionItem[]>([])
 
   const [isLocked, setIsLocked] = useState(false)
+  const [isMinimized, setIsMinimized] = useState(false)
 
   const roomRef = useRef<Room | null>(null)
   const isLeavingRef = useRef(false)
@@ -224,15 +228,18 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // Leave active meeting
-  const leaveMeeting = useCallback(() => {
+  // Leave active meeting cleanly: disconnect LiveKit, stop all local tracks, and clear state
+  const leaveMeeting = useCallback(async () => {
     if (isLeavingRef.current) return
     isLeavingRef.current = true
 
-    if (roomRef.current) {
+    const currentRoom = roomRef.current
+    roomRef.current = null
+
+    if (currentRoom) {
       try {
         // Explicitly release hardware webcam and microphone media streams
-        const local = roomRef.current.localParticipant
+        const local = currentRoom.localParticipant
         if (local) {
           local.trackPublications.forEach((pub) => {
             try {
@@ -245,12 +252,10 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
             }
           })
         }
-        roomRef.current.removeAllListeners()
-        roomRef.current.disconnect()
-      } catch {
-        // Non-fatal
+        await currentRoom.disconnect(true)
+      } catch (err) {
+        console.error('LiveKit disconnect error during leave:', err)
       }
-      roomRef.current = null
     }
 
     setRoom(null)
@@ -272,6 +277,7 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
     setRaisedHands({})
     setActiveReactions([])
     setIsLocked(false)
+    setIsMinimized(false)
 
     setTimeout(() => {
       isLeavingRef.current = false
@@ -710,6 +716,60 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
     updateAllTracks()
   }, [activeMeeting?.id, activeRoomName, isHost, updateAllTracks, user?.id])
 
+  // Minimize meeting interface so user can browse the website freely without disconnecting
+  const minimizeMeeting = useCallback(() => {
+    try {
+      const doc = document as {
+        fullscreenElement?: Element
+        webkitFullscreenElement?: Element
+        mozFullScreenElement?: Element
+        msFullscreenElement?: Element
+        exitFullscreen?: () => Promise<void>
+        webkitExitFullscreen?: () => Promise<void>
+        mozCancelFullScreen?: () => Promise<void>
+        msExitFullscreen?: () => Promise<void>
+      }
+      const activeEl =
+        doc.fullscreenElement ||
+        doc.webkitFullscreenElement ||
+        doc.mozFullScreenElement ||
+        doc.msFullscreenElement
+      if (activeEl) {
+        if (doc.exitFullscreen) void doc.exitFullscreen()
+        else if (doc.webkitExitFullscreen) void doc.webkitExitFullscreen()
+        else if (doc.mozCancelFullScreen) void doc.mozCancelFullScreen()
+        else if (doc.msExitFullscreen) void doc.msExitFullscreen()
+      }
+    } catch {
+      // Non-fatal
+    }
+    setIsMinimized(true)
+  }, [])
+
+  // Restore meeting to fullscreen interface
+  const restoreMeeting = useCallback(async () => {
+    setIsMinimized(false)
+    try {
+      const docEl = document.documentElement as {
+        requestFullscreen?: () => Promise<void>
+        webkitRequestFullscreen?: () => Promise<void>
+        mozRequestFullScreen?: () => Promise<void>
+        msRequestFullscreen?: () => Promise<void>
+      }
+      if (docEl.requestFullscreen) {
+        await docEl.requestFullscreen()
+      } else if (docEl.webkitRequestFullscreen) {
+        await docEl.webkitRequestFullscreen()
+      } else if (docEl.mozRequestFullScreen) {
+        await docEl.mozRequestFullScreen()
+      } else if (docEl.msRequestFullscreen) {
+        await docEl.msRequestFullscreen()
+      }
+    } catch {
+      // Browser gesture restrictions are non-fatal; full-viewport CSS handles presentation
+    }
+  }, [])
+
   // Clean up room on provider unmount (application teardown)
   useEffect(() => {
     return () => {
@@ -746,9 +806,12 @@ export function ActiveMeetingProvider({ children }: { children: ReactNode }) {
         activeReactions,
         isHost,
         isLocked,
+        isMinimized,
         joinMeeting,
         leaveMeeting,
         endMeetingForAll,
+        minimizeMeeting,
+        restoreMeeting,
         toggleMic,
         toggleCamera,
         toggleScreenShare,

@@ -2,10 +2,27 @@ import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar'
 import { useState } from 'react'
+import { useActiveMeeting } from '../../context/ActiveMeetingContext'
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
+  const { activeRoomName, connectionState, isMinimized } = useActiveMeeting()
+
+  // When inside an active LiveKit meeting on the /meetings route and not minimized, hide the entire application shell
+  const isMeetingActiveInView =
+    location.pathname.startsWith('/meetings') &&
+    !isMinimized &&
+    Boolean(activeRoomName) &&
+    (connectionState === 'connected' || connectionState === 'reconnecting' || connectionState === 'connecting')
+
+  if (isMeetingActiveInView) {
+    return (
+      <div className="fixed inset-0 w-screen h-screen overflow-hidden bg-[#07090e] text-white z-[9999]">
+        <Outlet />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen liquid-canvas relative overflow-x-hidden text-white">
