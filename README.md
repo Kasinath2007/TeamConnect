@@ -1,4 +1,4 @@
-# TeamConnect
+# Team Connect
 
 > An internal organization workspace for building small, accountable teams, coordinating projects and roles, and collaborating live through chat, events and video meetings.
 
