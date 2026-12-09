@@ -11,6 +11,7 @@ import { ActiveMeetingProvider } from './context/ActiveMeetingContext'
 import FloatingMeetingBar from './components/meetings/FloatingMeetingBar'
 import { useAuth } from './hooks/useAuth'
 import { getDashboardPath } from './types/auth'
+import { WireCubeLoader } from './components/animations'
 
 // Lazy-loaded routes for code-splitting and rapid initial load
 const Login = lazy(() => import('./pages/Login'))
@@ -36,9 +37,8 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 
 function PageLoadingFallback() {
   return (
-    <div className="flex items-center justify-center min-h-[40vh] p-8 text-center text-slate-300">
-      <div className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin mr-3" />
-      <span className="text-xs font-medium">Loading workspace...</span>
+    <div className="flex items-center justify-center min-h-[50vh] p-8">
+      <WireCubeLoader size="md" label="Loading workspace page..." />
     </div>
   )
 }

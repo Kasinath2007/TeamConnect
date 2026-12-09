@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { Badge, BrandLogo, Card } from '../components/ui'
+import { SplitReveal, LayeredParallax } from '../components/animations'
 
 const platformFeatures = [
   {
@@ -64,7 +65,7 @@ export default function AboutUs() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="section-title">About Us</h1>
+            <SplitReveal as="h1" className="section-title" text="About Us" />
             <Badge variant="info">
               <span className="inline-flex items-center gap-1">
                 <Info className="w-3.5 h-3.5" />
@@ -78,60 +79,70 @@ export default function AboutUs() {
         </div>
       </div>
 
-      {/* About Team Connect Hero Section */}
+      {/* About Team Connect Hero Section with Layered Parallax */}
       <Card variant="iridescent" padding="lg" className="relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-cyan-400/15 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-violet-500/20 blur-3xl"
-        />
-
-        <div className="relative z-10 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-white/15">
-            <div className="shrink-0">
-              <BrandLogo
-                variant="dark"
-                maxSize={48}
-                showTitle={false}
-              />
+        <LayeredParallax
+          speedBg={-0.14}
+          speedMid={-0.05}
+          backgroundLayer={
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-cyan-400/18 blur-3xl"
+            />
+          }
+          midgroundLayer={
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-violet-500/22 blur-3xl"
+            />
+          }
+        >
+          <div className="relative z-10 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-white/15">
+              <div className="shrink-0">
+                <BrandLogo
+                  variant="dark"
+                  maxSize={48}
+                  showTitle={false}
+                />
+              </div>
+              <div>
+                <SplitReveal
+                  as="h2"
+                  className="text-xl sm:text-2xl font-bold text-white tracking-tight"
+                  text="About Team Connect"
+                />
+                <p className="text-sm sm:text-base font-medium text-cyan-200 mt-0.5">
+                  Connecting People. Building Teams. Achieving Goals.
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                About Team Connect
-              </h2>
-              <p className="text-sm sm:text-base font-medium text-cyan-200 mt-0.5">
-                Connecting People. Building Teams. Achieving Goals.
-              </p>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-sm sm:text-base leading-relaxed text-[#dbe6ff]">
+              <div className="space-y-4">
+                <p>
+                  Team Connect is a team collaboration and management platform designed to bring
+                  people together and make teamwork easier, smarter, and more organised.
+                </p>
+                <p>
+                  Our goal is to provide a central place where members can connect, collaborate,
+                  communicate, and work together towards shared goals.
+                </p>
+              </div>
+              <div className="space-y-4">
+                <p>
+                  With Team Connect, administrators can manage members, organise teams, assign
+                  projects, monitor progress, and keep everyone connected. Members can view their
+                  teams, participate in group discussions, and stay updated on their activities.
+                </p>
+                <p>
+                  We believe that great teamwork leads to great achievements. Team Connect is built to
+                  make collaboration simple, transparent, and effective.
+                </p>
+              </div>
             </div>
           </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-sm sm:text-base leading-relaxed text-[#dbe6ff]">
-            <div className="space-y-4">
-              <p>
-                Team Connect is a team collaboration and management platform designed to bring
-                people together and make teamwork easier, smarter, and more organised.
-              </p>
-              <p>
-                Our goal is to provide a central place where members can connect, collaborate,
-                communicate, and work together towards shared goals.
-              </p>
-            </div>
-            <div className="space-y-4">
-              <p>
-                With Team Connect, administrators can manage members, organise teams, assign
-                projects, monitor progress, and keep everyone connected. Members can view their
-                teams, participate in group discussions, and stay updated on their activities.
-              </p>
-              <p>
-                We believe that great teamwork leads to great achievements. Team Connect is built to
-                make collaboration simple, transparent, and effective.
-              </p>
-            </div>
-          </div>
-        </div>
+        </LayeredParallax>
       </Card>
 
       {/* Our Mission & Our Vision */}

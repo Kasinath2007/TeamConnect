@@ -20,6 +20,7 @@ export interface MemberSignupPayload {
   teamId?: string
   githubUrl: string
   linkedinUrl: string
+  whatsappOptIn?: boolean
 }
 
 export interface MemberSignupResult {

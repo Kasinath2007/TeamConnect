@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { Avatar, Badge, Button, Card, EmptyState, PageLoadingSkeleton, PresenceBadge, ToastBanner } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 import { useAuth } from '../hooks/useAuth'
 import { usePresence } from '../hooks/usePresence'
 import { isUserCurrentlyActive } from '../utils/validation'
@@ -163,7 +164,7 @@ export default function Members() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="section-title">Members</h1>
+          <SplitReveal as="h1" className="section-title" text="Members" />
           <p className="section-subtitle mt-1">
             {isAdmin
               ? 'Browse approved members, review pending registrations, and manage accounts.'

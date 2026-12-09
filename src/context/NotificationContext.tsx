@@ -549,10 +549,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           <div
             className={`pointer-events-auto bg-gradient-to-br from-[#1b1748]/96 via-[#101438]/96 to-[#090d26]/98 border border-violet-400/40 shadow-[0_20px_50px_rgba(0,0,0,0.92),0_0_30px_rgba(124,58,237,0.25)] backdrop-blur-xl rounded-2xl p-3.5 cursor-pointer transition-all duration-200 group ${
               toastState === 'visible'
-                ? 'opacity-100 translate-y-0 scale-100'
+                ? 'animate-toast-popup-in opacity-100 scale-100'
                 : toastState === 'entering'
-                ? 'opacity-0 translate-y-3 scale-95'
-                : 'opacity-0 translate-y-2 scale-95 pointer-events-none'
+                ? 'opacity-0 translate-y-4 scale-95'
+                : 'animate-toast-drop-out opacity-0 pointer-events-none'
             }`}
             onClick={() => void handleToastClick(currentToast)}
             onMouseEnter={() => setIsHovered(true)}

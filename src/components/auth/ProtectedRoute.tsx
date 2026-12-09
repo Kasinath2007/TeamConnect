@@ -1,8 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { Clock, Loader2, LogOut, ShieldAlert } from 'lucide-react'
+import { Clock, LogOut, ShieldAlert } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { getDashboardPath, type UserRole } from '../../types/auth'
-import { Badge, BrandLogo, Button } from '../ui'
+import { Badge, Button } from '../ui'
+import { WireCubeLoader } from '../animations'
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole[]
@@ -15,19 +16,11 @@ export default function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
 
   if (loading) {
     return (
-      <div className="min-h-screen liquid-canvas relative overflow-hidden flex flex-col items-center justify-center gap-4 px-4 text-white">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-          <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-violet-600/35 blur-[110px]" />
-          <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-pink-500/25 blur-[110px]" />
-        </div>
-        <div className="relative z-10 glass-surface rounded-3xl px-8 py-6 flex flex-col items-center gap-3">
-          <BrandLogo variant="dark" maxSize={48} showTitle={false} />
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-100">
-            <Loader2 className="w-4 h-4 animate-spin text-cyan-300" />
-            Loading your workspace...
-          </div>
-        </div>
-      </div>
+      <WireCubeLoader
+        size="fullscreen"
+        label="Loading your workspace..."
+        sublabel="Verifying credentials & initializing real-time connection"
+      />
     )
   }
 

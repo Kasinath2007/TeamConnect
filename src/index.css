@@ -64,6 +64,212 @@
   }
 }
 
+/* 1. TEXT ANIMATION: Split Reveal */
+.tc-split-reveal-line {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  margin-right: 0.26em;
+}
+
+.tc-split-reveal-line:last-child {
+  margin-right: 0;
+}
+
+.tc-split-reveal-word {
+  display: inline-block;
+  transition: transform 0.68s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.68s ease-out;
+  will-change: transform, opacity;
+}
+
+/* 2. LOADING ANIMATION: 3D Wire Cube */
+@keyframes tcWireCubeRotate {
+  0% {
+    transform: rotateX(-20deg) rotateY(0deg) rotateZ(0deg);
+  }
+  50% {
+    transform: rotateX(25deg) rotateY(180deg) rotateZ(180deg);
+  }
+  100% {
+    transform: rotateX(-20deg) rotateY(360deg) rotateZ(360deg);
+  }
+}
+
+@keyframes tcWireCubePulse {
+  0%, 100% {
+    transform: scale(0.65);
+    opacity: 0.45;
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.4), 0 0 32px rgba(124, 77, 255, 0.3);
+  }
+  50% {
+    transform: scale(0.92);
+    opacity: 0.85;
+    box-shadow: 0 0 24px rgba(34, 211, 238, 0.7), 0 0 48px rgba(124, 77, 255, 0.55);
+  }
+}
+
+.tc-cube-scene {
+  perspective: 900px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tc-wire-cube {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: tcWireCubeRotate 10s linear infinite;
+  will-change: transform;
+}
+
+.tc-cube-face {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid rgba(34, 211, 238, 0.78);
+  background: radial-gradient(circle at center, rgba(34, 211, 238, 0.08) 0%, rgba(99, 68, 245, 0.06) 60%, transparent 100%);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.28), inset 0 0 12px rgba(124, 77, 255, 0.22);
+  backface-visibility: visible;
+  pointer-events: none;
+}
+
+.tc-cube-face::after {
+  content: '';
+  position: absolute;
+  inset: 16%;
+  border: 1px dashed rgba(167, 139, 250, 0.42);
+  border-radius: 2px;
+}
+
+.tc-wire-cube-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #a5f3fc 0%, #22d3ee 45%, #6344f5 85%);
+  animation: tcWireCubePulse 3.2s ease-in-out infinite;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+/* 3. SCROLL EFFECT: Layered Parallax */
+.tc-parallax-layer {
+  will-change: transform;
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 4. MICRO-INTERACTION: Toast Drop */
+@keyframes tcToastDropIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -22px, 0) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, 4px, 0) scale(1.008);
+  }
+  80% {
+    transform: translate3d(0, -1px, 0) scale(0.998);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tcToastDropOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -16px, 0) scale(0.96);
+  }
+}
+
+@keyframes tcToastPopupIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.008);
+  }
+  80% {
+    transform: translate3d(0, 1px, 0) scale(0.998);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-toast-drop-in {
+  animation: tcToastDropIn 0.38s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+}
+
+.animate-toast-drop-out {
+  animation: tcToastDropOut 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-toast-popup-in {
+  animation: tcToastPopupIn 0.38s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+}
+
+/* 4. MICRO-INTERACTION: Loading to Success */
+@keyframes tcSuccessPop {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-success-pop {
+  animation: tcSuccessPop 0.35s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-success-pop {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .tc-wire-cube {
+    animation: none !important;
+    transform: rotateX(-15deg) rotateY(32deg) !important;
+  }
+  .tc-wire-cube-core {
+    animation: none !important;
+    opacity: 0.75 !important;
+  }
+  .tc-split-reveal-word {
+    transform: none !important;
+    opacity: 1 !important;
+    transition: none !important;
+  }
+  .tc-parallax-layer {
+    transform: none !important;
+    transition: none !important;
+  }
+  .animate-toast-drop-in,
+  .animate-toast-drop-out,
+  .animate-toast-popup-in {
+    animation: none !important;
+    transform: none !important;
+    transition: opacity 0.15s ease-out !important;
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;

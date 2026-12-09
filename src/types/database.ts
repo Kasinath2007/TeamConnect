@@ -33,6 +33,9 @@ export interface Profile {
   last_active_at?: string | null
   is_online?: boolean
   notification_preferences?: NotificationPreferences
+  whatsapp_opt_in?: boolean
+  whatsapp_opt_in_at?: string | null
+  whatsapp_opt_out_at?: string | null
   created_at: string
   updated_at: string
 }

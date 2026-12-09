@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { Avatar, ConfirmDialog } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 import CreateMeetingModal from '../components/meetings/CreateMeetingModal'
 import LiveKitMeetingRoom from '../components/meetings/LiveKitMeetingRoom'
 import { useActiveMeeting } from '../context/ActiveMeetingContext'
@@ -245,9 +246,11 @@ export default function Meetings() {
               <Video className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-                Meetings & Video Calls
-              </h1>
+              <SplitReveal
+                as="h1"
+                className="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2"
+                text="Meetings & Video Calls"
+              />
               <p className="text-xs text-slate-400">
                 Live conferences, instant peer rooms & scheduled team reviews
               </p>

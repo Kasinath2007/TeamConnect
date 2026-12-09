@@ -10,6 +10,7 @@ import {
   PageLoadingSkeleton,
   ToastBanner,
 } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 import { useAuth } from '../hooks/useAuth'
 import { createOrganizationalRole, fetchRoles } from '../services/teamconnect'
 import type { RoleSummary } from '../types/database'
@@ -69,7 +70,7 @@ export default function Roles() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="section-title">Organizational Roles</h1>
+          <SplitReveal as="h1" className="section-title" text="Organizational Roles" />
           <p className="section-subtitle mt-1">
             Functional team roles and responsibilities (separate from Admin/Member authentication access).
           </p>

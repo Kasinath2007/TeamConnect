@@ -499,20 +499,27 @@ export async function updatePermittedProfile(
     skills: string[]
     bio: string | null
     responsibilities: string | null
+    whatsapp_opt_in?: boolean
   },
 ): Promise<void> {
+  const updateData: Record<string, unknown> = {
+    full_name: payload.full_name.trim(),
+    display_name: payload.display_name?.trim() || null,
+    department: payload.department?.trim() || null,
+    job_title: payload.job_title?.trim() || null,
+    skills: payload.skills,
+    bio: payload.bio?.trim() || null,
+    responsibilities: payload.responsibilities?.trim() || null,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (typeof payload.whatsapp_opt_in === 'boolean') {
+    updateData.whatsapp_opt_in = payload.whatsapp_opt_in
+  }
+
   const { error } = await supabase
     .from('profiles')
-    .update({
-      full_name: payload.full_name.trim(),
-      display_name: payload.display_name?.trim() || null,
-      department: payload.department?.trim() || null,
-      job_title: payload.job_title?.trim() || null,
-      skills: payload.skills,
-      bio: payload.bio?.trim() || null,
-      responsibilities: payload.responsibilities?.trim() || null,
-      updated_at: new Date().toISOString(),
-    })
+    .update(updateData)
     .eq('id', userId)
 
   if (error) {

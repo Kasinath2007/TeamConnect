@@ -20,6 +20,7 @@ import { useAuth } from '../hooks/useAuth'
 import { fetchLoginAppearance } from '../services/teamconnect'
 import { getDashboardPath } from '../types/auth'
 import { BrandLogo, Button, LoginDisplayPhotoFrame, Modal } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 
 type LoginTab = 'member' | 'admin'
 
@@ -238,9 +239,11 @@ export default function Login() {
       <div className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8 lg:p-12">
         <div className="w-full max-w-md glass-surface rounded-[30px] p-6 sm:p-8">
           <div className="mb-5">
-            <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-normal leading-[1.35] break-words">
-              Sign in to Team Connect
-            </h2>
+            <SplitReveal
+              as="h2"
+              className="text-xl sm:text-2xl font-semibold text-white tracking-normal leading-[1.35] break-words"
+              text="Sign in to Team Connect"
+            />
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed tracking-normal mt-1.5">
               Choose your portal login method below.
             </p>

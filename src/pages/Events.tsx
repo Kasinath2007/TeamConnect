@@ -23,6 +23,7 @@ import {
   PageLoadingSkeleton,
   ToastBanner,
 } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 import { useAuth } from '../hooks/useAuth'
 import {
   adminDispatchEventReminder,
@@ -308,7 +309,7 @@ export default function Events() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="section-title">Events &amp; Reminders</h1>
+            <SplitReveal as="h1" className="section-title" text="Events & Reminders" />
             <Badge variant="info">
               <span className="inline-flex items-center gap-1">
                 <CalendarDays className="w-3.5 h-3.5" />

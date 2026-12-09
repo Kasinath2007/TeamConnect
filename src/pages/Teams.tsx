@@ -20,6 +20,7 @@ import {
   PageLoadingSkeleton,
   ToastBanner,
 } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 import { useAuth } from '../hooks/useAuth'
 import {
   createTeam,
@@ -54,6 +55,7 @@ export default function Teams() {
   const [rawPhotoFile, setRawPhotoFile] = useState<File | null>(null)
   const [cropOpen, setCropOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [saveSuccess, setSaveSuccess] = useState(false)
 
   const loadData = useCallback(async () => {
     try {
@@ -166,10 +168,15 @@ export default function Teams() {
         photo_url: photoUrl,
         photo_path: photoPath,
       })
-      resetForm()
-      setModalOpen(false)
+      setSaveSuccess(true)
+      setTimeout(() => {
+        setSaveSuccess(false)
+        resetForm()
+        setModalOpen(false)
+      }, 700)
       await loadData()
     } catch (err) {
+      setSaveSuccess(false)
       setError(err instanceof Error ? err.message : 'Unable to create team.')
     } finally {
       setSaving(false)
@@ -181,7 +188,7 @@ export default function Teams() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="section-title">Teams</h1>
+          <SplitReveal as="h1" className="section-title" text="Teams" />
           <p className="section-subtitle mt-1">
             Explore teams, team leaders, capacity (target: 4–5 members, max 5), and projects.
           </p>
@@ -378,8 +385,16 @@ export default function Teams() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="create-team-form" disabled={saving || !name.trim()}>
-              {saving ? 'Creating...' : 'Create Team'}
+            <Button
+              type="submit"
+              form="create-team-form"
+              disabled={saving || !name.trim()}
+              loading={saving}
+              loadingText="Creating..."
+              success={saveSuccess}
+              successText="Created!"
+            >
+              Create Team
             </Button>
           </div>
         }

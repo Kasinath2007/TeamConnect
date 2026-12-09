@@ -21,6 +21,7 @@ import {
   StatsCard,
   ToastBanner,
 } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 import { useAuth } from '../hooks/useAuth'
 import {
   createProject,
@@ -75,6 +76,7 @@ export default function Projects() {
   const [outcome, setOutcome] = useState('')
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
+  const [saveSuccess, setSaveSuccess] = useState(false)
 
   const loadData = useCallback(async () => {
     try {
@@ -167,10 +169,15 @@ export default function Projects() {
         outcome,
         member_ids: selectedMemberIds,
       })
-      resetForm()
-      setModalOpen(false)
+      setSaveSuccess(true)
+      setTimeout(() => {
+        setSaveSuccess(false)
+        resetForm()
+        setModalOpen(false)
+      }, 700)
       await loadData()
     } catch (err) {
+      setSaveSuccess(false)
       setError(err instanceof Error ? err.message : 'Unable to create project.')
     } finally {
       setSaving(false)
@@ -182,7 +189,7 @@ export default function Projects() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="section-title">Projects</h1>
+          <SplitReveal as="h1" className="section-title" text="Projects" />
           <p className="section-subtitle mt-1">
             Track project timelines, status, leaders, and final outcomes across teams.
           </p>
@@ -390,8 +397,16 @@ export default function Projects() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="create-project-form" disabled={saving || !name.trim()}>
-              {saving ? 'Creating...' : 'Create Project'}
+            <Button
+              type="submit"
+              form="create-project-form"
+              disabled={saving || !name.trim()}
+              loading={saving}
+              loadingText="Creating..."
+              success={saveSuccess}
+              successText="Created!"
+            >
+              Create Project
             </Button>
           </div>
         }

@@ -26,6 +26,7 @@ import {
   StatsCard,
   ToastBanner,
 } from '../components/ui'
+import { SplitReveal, LayeredParallax } from '../components/animations'
 import { useAuth } from '../hooks/useAuth'
 import {
   fetchDashboardData,
@@ -103,35 +104,47 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6 lg:space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="section-title">Admin Dashboard</h1>
-            <Badge variant="info">
-              <span className="inline-flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Admin
-              </span>
-            </Badge>
+      {/* Header with Layered Parallax ambient backdrop */}
+      <LayeredParallax
+        speedBg={-0.12}
+        speedMid={-0.04}
+        backgroundLayer={
+          <div className="absolute -top-16 -left-12 w-96 h-96 rounded-full bg-violet-600/15 blur-[100px] pointer-events-none" />
+        }
+        midgroundLayer={
+          <div className="absolute top-0 right-1/4 w-72 h-72 rounded-full bg-cyan-500/12 blur-[90px] pointer-events-none" />
+        }
+        className="rounded-3xl"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-1">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <SplitReveal as="h1" className="section-title" text="Admin Dashboard" />
+              <Badge variant="info">
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Admin
+                </span>
+              </Badge>
+            </div>
+            <p className="section-subtitle mt-1">
+              Welcome back, {displayName}. Live overview of your organization.
+            </p>
           </div>
-          <p className="section-subtitle mt-1">
-            Welcome back, {displayName}. Live overview of your organization.
-          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <Link to="/chat">
+              <Button variant="aqua" size="sm" icon={<MessageSquare className="w-4 h-4" />}>
+                Group Chat
+              </Button>
+            </Link>
+            <Link to="/admin/control">
+              <Button size="sm" icon={<Settings2 className="w-4 h-4" />}>
+                Open Admin Control Panel
+              </Button>
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          <Link to="/chat">
-            <Button variant="aqua" size="sm" icon={<MessageSquare className="w-4 h-4" />}>
-              Group Chat
-            </Button>
-          </Link>
-          <Link to="/admin/control">
-            <Button size="sm" icon={<Settings2 className="w-4 h-4" />}>
-              Open Admin Control Panel
-            </Button>
-          </Link>
-        </div>
-      </div>
+      </LayeredParallax>
 
       {error && (
         <ToastBanner variant="error" message={error} onDismiss={() => setError(null)} />

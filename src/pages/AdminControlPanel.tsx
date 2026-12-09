@@ -195,6 +195,7 @@ export default function AdminControlPanel() {
   const [mRoleIds, setMRoleIds] = useState<string[]>([])
   const [mProjectIds, setMProjectIds] = useState<string[]>([])
   const [savingMember, setSavingMember] = useState(false)
+  const [memberSuccess, setMemberSuccess] = useState(false)
 
   // Team modal
   const [teamModalOpen, setTeamModalOpen] = useState(false)
@@ -208,11 +209,13 @@ export default function AdminControlPanel() {
   const [tPhotoPreview, setTPhotoPreview] = useState<string | null>(null)
   const [tRemoveExistingPhoto, setTRemoveExistingPhoto] = useState(false)
   const [savingTeam, setSavingTeam] = useState(false)
+  const [teamSuccess, setTeamSuccess] = useState(false)
 
   // Dedicated Assign Members modal for a team
   const [assignTeamTarget, setAssignTeamTarget] = useState<TeamSummary | null>(null)
   const [assignTeamMemberIds, setAssignTeamMemberIds] = useState<string[]>([])
   const [assigningTeamMembers, setAssigningTeamMembers] = useState(false)
+  const [assignSuccess, setAssignSuccess] = useState(false)
 
   // Project modal
   const [projectModalOpen, setProjectModalOpen] = useState(false)
@@ -229,6 +232,7 @@ export default function AdminControlPanel() {
   const [pOutcome, setPOutcome] = useState('')
   const [pMemberIds, setPMemberIds] = useState<string[]>([])
   const [savingProject, setSavingProject] = useState(false)
+  const [projectSuccess, setProjectSuccess] = useState(false)
 
   // Role modal
   const [roleModalOpen, setRoleModalOpen] = useState(false)
@@ -238,6 +242,7 @@ export default function AdminControlPanel() {
   const [rResp, setRResp] = useState('')
   const [rMemberIds, setRMemberIds] = useState<string[]>([])
   const [savingRole, setSavingRole] = useState(false)
+  const [roleSuccess, setRoleSuccess] = useState(false)
 
   // Login appearance upload preview
   const [loginPreviewFile, setLoginPreviewFile] = useState<File | null>(null)
@@ -463,9 +468,14 @@ export default function AdminControlPanel() {
         })
         setSuccess(`Created member "${mFullName}" (${normalizedId}).`)
       }
-      setMemberModalOpen(false)
+      setMemberSuccess(true)
+      setTimeout(() => {
+        setMemberSuccess(false)
+        setMemberModalOpen(false)
+      }, 700)
       await loadAll()
     } catch (err) {
+      setMemberSuccess(false)
       setError(err instanceof Error ? err.message : 'Failed to save member.')
     } finally {
       setSavingMember(false)
@@ -580,10 +590,15 @@ export default function AdminControlPanel() {
       setSuccess(null)
       await adminAssignTeamMembers(assignTeamTarget.id, assignTeamMemberIds)
       const targetName = assignTeamTarget.name
-      setAssignTeamTarget(null)
+      setAssignSuccess(true)
+      setTimeout(() => {
+        setAssignSuccess(false)
+        setAssignTeamTarget(null)
+      }, 700)
       await loadAll()
       setSuccess(`Assigned ${assignTeamMemberIds.length} member(s) to team "${targetName}".`)
     } catch (err) {
+      setAssignSuccess(false)
       setError(err instanceof Error ? err.message : 'Unable to assign team members.')
     } finally {
       setAssigningTeamMembers(false)
@@ -644,9 +659,14 @@ export default function AdminControlPanel() {
         })
         setSuccess(`Created team "${tName.trim()}".`)
       }
-      setTeamModalOpen(false)
+      setTeamSuccess(true)
+      setTimeout(() => {
+        setTeamSuccess(false)
+        setTeamModalOpen(false)
+      }, 700)
       await loadAll()
     } catch (err) {
+      setTeamSuccess(false)
       setError(err instanceof Error ? err.message : 'Unable to save team.')
     } finally {
       setSavingTeam(false)
@@ -715,9 +735,14 @@ export default function AdminControlPanel() {
         await createProject(user.id, payload)
         setSuccess(`Created project "${pName.trim()}".`)
       }
-      setProjectModalOpen(false)
+      setProjectSuccess(true)
+      setTimeout(() => {
+        setProjectSuccess(false)
+        setProjectModalOpen(false)
+      }, 700)
       await loadAll()
     } catch (err) {
+      setProjectSuccess(false)
       setError(err instanceof Error ? err.message : 'Unable to save project.')
     } finally {
       setSavingProject(false)
@@ -771,9 +796,14 @@ export default function AdminControlPanel() {
         }
         setSuccess(`Created role "${created.name}".`)
       }
-      setRoleModalOpen(false)
+      setRoleSuccess(true)
+      setTimeout(() => {
+        setRoleSuccess(false)
+        setRoleModalOpen(false)
+      }, 700)
       await loadAll()
     } catch (err) {
+      setRoleSuccess(false)
       setError(err instanceof Error ? err.message : 'Unable to save role.')
     } finally {
       setSavingRole(false)
@@ -2483,8 +2513,15 @@ export default function AdminControlPanel() {
               >
                 Cancel
               </Button>
-              <Button type="submit" form="admin-member-form" disabled={savingMember}>
-                {savingMember ? 'Saving...' : editingMember ? 'Save Changes' : 'Create Member'}
+              <Button
+                type="submit"
+                form="admin-member-form"
+                loading={savingMember}
+                loadingText="Saving..."
+                success={memberSuccess}
+                successText="Saved!"
+              >
+                {editingMember ? 'Save Changes' : 'Create Member'}
               </Button>
             </div>
           </div>
@@ -2738,8 +2775,16 @@ export default function AdminControlPanel() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="admin-team-form" disabled={savingTeam || !tName.trim()}>
-              {savingTeam ? 'Saving...' : 'Save Team'}
+            <Button
+              type="submit"
+              form="admin-team-form"
+              loading={savingTeam}
+              loadingText="Saving..."
+              success={teamSuccess}
+              successText="Saved!"
+              disabled={!tName.trim()}
+            >
+              Save Team
             </Button>
           </div>
         }
@@ -2911,8 +2956,15 @@ export default function AdminControlPanel() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="admin-assign-team-form" disabled={assigningTeamMembers}>
-              {assigningTeamMembers ? 'Assigning...' : 'Assign Members'}
+            <Button
+              type="submit"
+              form="admin-assign-team-form"
+              loading={assigningTeamMembers}
+              loadingText="Assigning..."
+              success={assignSuccess}
+              successText="Assigned!"
+            >
+              Assign Members
             </Button>
           </div>
         }
@@ -3010,8 +3062,16 @@ export default function AdminControlPanel() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="admin-project-form" disabled={savingProject || !pName.trim()}>
-              {savingProject ? 'Saving...' : 'Save Project'}
+            <Button
+              type="submit"
+              form="admin-project-form"
+              disabled={savingProject || !pName.trim()}
+              loading={savingProject}
+              loadingText="Saving..."
+              success={projectSuccess}
+              successText="Saved!"
+            >
+              Save Project
             </Button>
           </div>
         }
@@ -3172,8 +3232,16 @@ export default function AdminControlPanel() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="admin-role-form" disabled={savingRole || !rName.trim()}>
-              {savingRole ? 'Saving...' : 'Save Role'}
+            <Button
+              type="submit"
+              form="admin-role-form"
+              disabled={savingRole || !rName.trim()}
+              loading={savingRole}
+              loadingText="Saving..."
+              success={roleSuccess}
+              successText="Saved!"
+            >
+              Save Role
             </Button>
           </div>
         }

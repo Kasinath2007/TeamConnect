@@ -21,6 +21,7 @@ import { fetchPublicAvailableTeams, fetchWorkspaceCapacity } from '../services/t
 import { getDashboardPath } from '../types/auth'
 import type { PublicTeamOption, WorkspaceCapacityInfo } from '../types/database'
 import { Badge, BrandLogo, Button } from '../components/ui'
+import { SplitReveal } from '../components/animations'
 import { isValidGitHubUrl, isValidLinkedInUrl } from '../utils/validation'
 
 const MEMBER_ID_REGEX = /^TC[0-9]{3}$/
@@ -41,11 +42,13 @@ export default function Signup() {
   const [skillsInput, setSkillsInput] = useState('')
   const [bio, setBio] = useState('')
   const [selectedTeamId, setSelectedTeamId] = useState<string>('')
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false)
   const [teams, setTeams] = useState<PublicTeamOption[]>([])
   const [loadingTeams, setLoadingTeams] = useState(true)
 
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [signupSuccess, setSignupSuccess] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [registered, setRegistered] = useState<{
     memberId: string
@@ -161,20 +164,26 @@ export default function Signup() {
       teamId: selectedTeamId || undefined,
       githubUrl: githubUrl.trim(),
       linkedinUrl: linkedinUrl.trim(),
+      whatsappOptIn,
     })
     setSubmitting(false)
 
     if (result.error || !result.memberId) {
+      setSignupSuccess(false)
       setError(result.error ?? 'Registration failed. Please try again.')
       return
     }
 
-    setRegistered({
-      memberId: result.memberId,
-      emailConfirmationRequired: result.emailConfirmationRequired,
-      teamJoined: result.teamJoined,
-      teamError: result.teamError,
-    })
+    const registeredMemberId = result.memberId
+    setSignupSuccess(true)
+    setTimeout(() => {
+      setRegistered({
+        memberId: registeredMemberId,
+        emailConfirmationRequired: result.emailConfirmationRequired,
+        teamJoined: result.teamJoined,
+        teamError: result.teamError,
+      })
+    }, 700)
 
     setTimeout(() => {
       navigate('/login', {
@@ -202,9 +211,11 @@ export default function Signup() {
           <div className="flex items-center gap-3">
             <BrandLogo variant="dark" maxSize={44} showTitle={false} />
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-white">
-                Member Registration
-              </h1>
+              <SplitReveal
+                as="h1"
+                className="text-xl sm:text-2xl font-bold text-white"
+                text="Member Registration"
+              />
               <p className="text-sm text-slate-200">
                 Choose your Member ID (e.g., TC001) and create your profile
               </p>
@@ -604,6 +615,26 @@ export default function Signup() {
               />
             </div>
 
+            <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/15 space-y-2">
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={whatsappOptIn}
+                  onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                  disabled={submitting}
+                  className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10 text-cyan-500 focus:ring-cyan-400 focus:ring-offset-0 cursor-pointer"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-sm font-medium text-slate-100">
+                    I agree to receive Team Connect event and meeting notifications on WhatsApp.
+                  </span>
+                  <p className="text-xs text-slate-300">
+                    Optional. You can change this preference anytime in your profile settings. Standard carrier rates may apply.
+                  </p>
+                </div>
+              </label>
+            </div>
+
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
               <p className="text-xs text-slate-200">
                 New registrations receive the Member role and are approved automatically.
@@ -612,17 +643,13 @@ export default function Signup() {
                 type="submit"
                 className="w-full sm:w-auto"
                 disabled={submitting || Boolean(workspaceCapacity?.is_workspace_full)}
-                icon={
-                  submitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <UserPlus className="w-4 h-4" />
-                  )
-                }
+                loading={submitting}
+                loadingText="Creating account..."
+                success={signupSuccess}
+                successText="Account Created!"
+                icon={!submitting && !signupSuccess ? <UserPlus className="w-4 h-4" /> : undefined}
               >
-                {submitting
-                  ? 'Creating account...'
-                  : workspaceCapacity?.is_workspace_full
+                {workspaceCapacity?.is_workspace_full
                   ? 'Workspace Full (20/20)'
                   : 'Create Member Account'}
               </Button>

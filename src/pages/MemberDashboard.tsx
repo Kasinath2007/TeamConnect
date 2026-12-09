@@ -29,6 +29,7 @@ import {
   StatsCard,
   ToastBanner,
 } from '../components/ui'
+import { SplitReveal, LayeredParallax } from '../components/animations'
 import GroupChatPanel from '../components/chat/GroupChatPanel'
 import { useAuth } from '../hooks/useAuth'
 import { isValidGitHubUrl, isValidLinkedInUrl } from '../utils/validation'
@@ -76,7 +77,9 @@ export default function MemberDashboard() {
   const [phone, setPhone] = useState('')
   const [dob, setDob] = useState('')
   const [address, setAddress] = useState('')
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
+  const [profileSuccess, setProfileSuccess] = useState(false)
 
   // Photo upload, crop editor & preview
   const [rawPhotoFile, setRawPhotoFile] = useState<File | null>(null)
@@ -96,6 +99,7 @@ export default function MemberDashboard() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
+  const [passwordSuccess, setPasswordSuccess] = useState(false)
 
   const displayName =
     profile?.full_name?.trim() ||
@@ -129,6 +133,7 @@ export default function MemberDashboard() {
         setPhone(detailData.privateDetails?.phone ?? '')
         setDob(detailData.privateDetails?.date_of_birth ?? '')
         setAddress(detailData.privateDetails?.address ?? '')
+        setWhatsappOptIn(Boolean(detailData.profile.whatsapp_opt_in))
       }
 
       if (detailData && detailData.teams.length > 0) {
@@ -244,6 +249,7 @@ export default function MemberDashboard() {
           skills,
           bio: bio || null,
           responsibilities: responsibilities || null,
+          whatsapp_opt_in: whatsappOptIn,
         }),
         upsertPrivateDetails(user.id, {
           phone: phone || null,
@@ -254,9 +260,14 @@ export default function MemberDashboard() {
 
       await refreshProfile()
       await loadData()
-      setEditOpen(false)
+      setProfileSuccess(true)
+      setTimeout(() => {
+        setProfileSuccess(false)
+        setEditOpen(false)
+      }, 700)
       setSuccess('Your profile information has been updated.')
     } catch (err) {
+      setProfileSuccess(false)
       setError(err instanceof Error ? err.message : 'Unable to save profile changes.')
     } finally {
       setSavingProfile(false)
@@ -281,13 +292,18 @@ export default function MemberDashboard() {
     setSavingPassword(false)
 
     if (res.error) {
+      setPasswordSuccess(false)
       setError(res.error)
       return
     }
 
-    setNewPassword('')
-    setConfirmPassword('')
-    setPasswordOpen(false)
+    setPasswordSuccess(true)
+    setTimeout(() => {
+      setPasswordSuccess(false)
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordOpen(false)
+    }, 700)
     setSuccess('Your password has been updated.')
   }
 
@@ -334,48 +350,60 @@ export default function MemberDashboard() {
 
   return (
     <div className="space-y-6 lg:space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="section-title">Member Dashboard</h1>
-            <Badge variant="default">
-              <span className="inline-flex items-center gap-1">
-                <UserCheck className="w-3.5 h-3.5" />
-                Member
-              </span>
-            </Badge>
-            {profile?.member_id && <Badge variant="info">{profile.member_id}</Badge>}
-            <PresenceBadge
-              userId={profile?.id}
-              isOnline={profile?.is_online}
-              lastSeenAt={profile?.last_seen_at}
-            />
+      {/* Header with Layered Parallax */}
+      <LayeredParallax
+        speedBg={-0.12}
+        speedMid={-0.04}
+        backgroundLayer={
+          <div className="absolute -top-16 -left-12 w-96 h-96 rounded-full bg-violet-600/15 blur-[100px] pointer-events-none" />
+        }
+        midgroundLayer={
+          <div className="absolute top-0 right-1/4 w-72 h-72 rounded-full bg-cyan-500/12 blur-[90px] pointer-events-none" />
+        }
+        className="rounded-3xl"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-1">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <SplitReveal as="h1" className="section-title" text="Member Dashboard" />
+              <Badge variant="default">
+                <span className="inline-flex items-center gap-1">
+                  <UserCheck className="w-3.5 h-3.5" />
+                  Member
+                </span>
+              </Badge>
+              {profile?.member_id && <Badge variant="info">{profile.member_id}</Badge>}
+              <PresenceBadge
+                userId={profile?.id}
+                isOnline={profile?.is_online}
+                lastSeenAt={profile?.last_seen_at}
+              />
+            </div>
+            <p className="section-subtitle mt-1">
+              Welcome back, {displayName}. Manage your personal profile, view your team and projects, and chat with your colleagues.
+            </p>
           </div>
-          <p className="section-subtitle mt-1">
-            Welcome back, {displayName}. Manage your personal profile, view your team and projects, and chat with your colleagues.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Pencil className="w-4 h-4" />}
-            onClick={() => setEditOpen(true)}
-          >
-            Edit My Details
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<KeyRound className="w-4 h-4" />}
-            onClick={() => setPasswordOpen(true)}
-          >
-            Change Password
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Pencil className="w-4 h-4" />}
+              onClick={() => setEditOpen(true)}
+            >
+              Edit My Details
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<KeyRound className="w-4 h-4" />}
+              onClick={() => setPasswordOpen(true)}
+            >
+              Change Password
+            </Button>
+          </div>
         </div>
-      </div>
+      </LayeredParallax>
 
       {error && (
         <ToastBanner variant="error" message={error} onDismiss={() => setError(null)} />
@@ -539,7 +567,7 @@ export default function MemberDashboard() {
             </div>
           )}
 
-          <div className="pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
             <div>
               <p className="text-slate-300">Account Email</p>
               <p className="font-medium text-white truncate">{user?.email}</p>
@@ -551,6 +579,18 @@ export default function MemberDashboard() {
             <div>
               <p className="text-slate-300">Account Access</p>
               <p className="font-medium text-white">Member (Protected)</p>
+            </div>
+            <div>
+              <p className="text-slate-300">WhatsApp Alerts</p>
+              <p className="font-medium">
+                {profile?.whatsapp_opt_in ? (
+                  <span className="text-emerald-300 flex items-center gap-1 font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Opted In
+                  </span>
+                ) : (
+                  <span className="text-slate-300">Disabled</span>
+                )}
+              </p>
             </div>
           </div>
         </Card>
@@ -820,8 +860,16 @@ export default function MemberDashboard() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="member-edit-profile-form" disabled={savingProfile}>
-              {savingProfile ? 'Saving...' : 'Save Changes'}
+            <Button
+              type="submit"
+              form="member-edit-profile-form"
+              disabled={savingProfile}
+              loading={savingProfile}
+              loadingText="Saving..."
+              success={profileSuccess}
+              successText="Saved!"
+            >
+              Save Changes
             </Button>
           </div>
         }
@@ -940,6 +988,30 @@ export default function MemberDashboard() {
               />
             </div>
           </div>
+
+          <div className="pt-3 border-t border-white/15 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-cyan-200">
+              Notification Preferences
+            </p>
+            <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/15">
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={whatsappOptIn}
+                  onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10 text-cyan-500 focus:ring-cyan-400 focus:ring-offset-0 cursor-pointer"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-sm font-medium text-slate-100">
+                    I agree to receive Team Connect event and meeting notifications on WhatsApp.
+                  </span>
+                  <p className="text-xs text-slate-300">
+                    Requires a valid phone number in your contact information above. Standard carrier rates may apply.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
         </form>
       </Modal>
 
@@ -975,8 +1047,12 @@ export default function MemberDashboard() {
                 newPassword.length < 6 ||
                 newPassword !== confirmPassword
               }
+              loading={savingPassword}
+              loadingText="Updating..."
+              success={passwordSuccess}
+              successText="Updated!"
             >
-              {savingPassword ? 'Updating...' : 'Update Password'}
+              Update Password
             </Button>
           </div>
         }
