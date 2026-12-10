@@ -207,6 +207,11 @@ export interface LoginAppearanceSetting {
   updated_at?: string | null
 }
 
+export interface WhatsAppCancellationSetting {
+  enabled: boolean
+  updated_at?: string | null
+}
+
 export interface GroupMessage {
   id: string
   sender_id: string

@@ -39,6 +39,7 @@ import type {
   TeamSummary,
   UserChatBackupExport,
   WebsiteBrandingSetting,
+  WhatsAppCancellationSetting,
   WorkspaceCapacityInfo,
 } from '../types/database'
 
@@ -719,6 +720,51 @@ export async function removeLoginAppearanceImage(
   }
 
   return emptyValue
+}
+
+export async function fetchWhatsAppCancellationSetting(): Promise<WhatsAppCancellationSetting> {
+  const { data, error } = await supabase
+    .from('app_settings')
+    .select('value, updated_at')
+    .eq('key', 'whatsapp_meeting_cancellation_enabled')
+    .maybeSingle()
+
+  if (error || !data?.value || typeof data.value !== 'object') {
+    return { enabled: false, updated_at: null }
+  }
+
+  const val = data.value as Record<string, unknown>
+  return {
+    enabled: val.enabled === true,
+    updated_at: data.updated_at ?? null,
+  }
+}
+
+export async function updateWhatsAppCancellationSetting(
+  adminUserId: string,
+  enabled: boolean,
+): Promise<WhatsAppCancellationSetting> {
+  const updatedAt = new Date().toISOString()
+  const nextValue: WhatsAppCancellationSetting = {
+    enabled,
+    updated_at: updatedAt,
+  }
+
+  const { error } = await supabase.from('app_settings').upsert(
+    {
+      key: 'whatsapp_meeting_cancellation_enabled',
+      value: nextValue,
+      updated_by: adminUserId,
+      updated_at: updatedAt,
+    },
+    { onConflict: 'key' },
+  )
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return nextValue
 }
 
 export async function fetchWebsiteBranding(): Promise<WebsiteBrandingSetting> {
