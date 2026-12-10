@@ -1200,3 +1200,250 @@ html[data-theme='dark'] .btn-secondary:hover:not(:disabled) {
 html[data-theme='dark'] .section-subtitle {
   color: #cbd5e1;
 }
+
+/* ============================================================================
+   AURORA LOGIN THEME (Scoped strictly to /login)
+   ============================================================================ */
+
+@keyframes auroraCurtainDriftA {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1) rotate(-6deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(5%, 3%, 0) scale(1.08, 0.96) rotate(4deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-2%, 5%, 0) scale(0.98, 1.06) rotate(-2deg);
+    opacity: 0.78;
+  }
+}
+
+@keyframes auroraCurtainDriftB {
+  0% {
+    transform: translate3d(3%, 2%, 0) scale(1.02) rotate(5deg);
+    opacity: 0.68;
+  }
+  50% {
+    transform: translate3d(-6%, -3%, 0) scale(0.96, 1.08) rotate(-4deg);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate3d(4%, -1%, 0) scale(1.05, 0.98) rotate(2deg);
+    opacity: 0.72;
+  }
+}
+
+@keyframes auroraCurtainDriftC {
+  0% {
+    transform: translate3d(-3%, 2%, 0) skewX(-6deg) scaleY(0.96);
+    opacity: 0.56;
+  }
+  50% {
+    transform: translate3d(4%, -3%, 0) skewX(5deg) scaleY(1.08);
+    opacity: 0.82;
+  }
+  100% {
+    transform: translate3d(-2%, 1%, 0) skewX(-3deg) scaleY(1);
+    opacity: 0.62;
+  }
+}
+
+@keyframes auroraStarTwinkle {
+  0%,
+  100% {
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes auroraHeadingReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes auroraCharReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes auroraFieldReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes auroraBtnSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes auroraOrbSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.aurora-stars {
+  background-image:
+    radial-gradient(1.2px 1.2px at 14% 18%, rgba(248, 250, 252, 0.85), transparent),
+    radial-gradient(1px 1px at 28% 36%, rgba(186, 230, 253, 0.75), transparent),
+    radial-gradient(1.5px 1.5px at 44% 12%, rgba(248, 250, 252, 0.9), transparent),
+    radial-gradient(1px 1px at 62% 26%, rgba(221, 214, 254, 0.75), transparent),
+    radial-gradient(1.3px 1.3px at 78% 15%, rgba(248, 250, 252, 0.85), transparent),
+    radial-gradient(1px 1px at 90% 34%, rgba(165, 243, 252, 0.7), transparent),
+    radial-gradient(1.1px 1.1px at 20% 52%, rgba(248, 250, 252, 0.65), transparent),
+    radial-gradient(1.2px 1.2px at 72% 46%, rgba(248, 250, 252, 0.7), transparent);
+  animation: auroraStarTwinkle 7s ease-in-out infinite;
+}
+
+.aurora-curtain {
+  will-change: transform, opacity;
+}
+
+.aurora-curtain-a {
+  animation: auroraCurtainDriftA 22s ease-in-out infinite alternate;
+}
+
+.aurora-curtain-b {
+  animation: auroraCurtainDriftB 26s ease-in-out infinite alternate;
+}
+
+.aurora-curtain-c {
+  animation: auroraCurtainDriftC 18s ease-in-out infinite alternate;
+}
+
+.aurora-glass-card {
+  background: linear-gradient(
+    155deg,
+    rgba(10, 19, 44, 0.72) 0%,
+    rgba(6, 12, 31, 0.64) 55%,
+    rgba(15, 23, 54, 0.72) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 24px 60px -16px rgba(2, 6, 23, 0.78),
+    0 12px 36px -12px rgba(34, 211, 238, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+
+.aurora-heading-glow {
+  text-shadow:
+    0 0 24px rgba(56, 189, 248, 0.34),
+    0 0 42px rgba(139, 92, 246, 0.22);
+}
+
+.aurora-heading-enter {
+  animation: auroraHeadingReveal 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aurora-char-enter {
+  display: inline-block;
+  animation: auroraCharReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aurora-field-enter {
+  animation: auroraFieldReveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aurora-input {
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(7, 13, 33, 0.58);
+  color: #f8fafc;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.aurora-input::placeholder {
+  color: rgba(203, 213, 225, 0.68);
+}
+
+.aurora-input:focus {
+  outline: none;
+  background: rgba(10, 18, 44, 0.8);
+  border-color: rgba(56, 189, 248, 0.78);
+  box-shadow:
+    0 0 0 3px rgba(34, 211, 238, 0.2),
+    0 0 22px -6px rgba(139, 92, 246, 0.42);
+}
+
+.aurora-submit-btn {
+  background: linear-gradient(125deg, #06b6d4 0%, #3b82f6 38%, #8b5cf6 74%, #ec4899 100%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 12px 28px -8px rgba(56, 189, 248, 0.48),
+    0 8px 22px -10px rgba(168, 85, 247, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46);
+}
+
+.aurora-submit-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translate3d(0, -1px, 0);
+}
+
+.aurora-submit-btn:active:not(:disabled) {
+  transform: translate3d(0, 0, 0) scale(0.992);
+}
+
+.aurora-submit-sweep {
+  animation: auroraBtnSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.aurora-loader-ring {
+  background: conic-gradient(from 0deg, #22d3ee, #8b5cf6, #ec4899, #f8fafc, #22d3ee);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: auroraOrbSpin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-stars,
+  .aurora-curtain-a,
+  .aurora-curtain-b,
+  .aurora-curtain-c,
+  .aurora-heading-enter,
+  .aurora-char-enter,
+  .aurora-field-enter,
+  .aurora-submit-sweep,
+  .aurora-loader-ring {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }
+}
