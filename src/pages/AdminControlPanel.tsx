@@ -112,6 +112,7 @@ type ControlTab =
   | 'photos'
   | 'branding'
   | 'appearance'
+  | 'notifications'
   | 'moderation'
   | 'private-audit'
   | 'login-history'
@@ -1120,6 +1121,7 @@ export default function AdminControlPanel() {
     { id: 'projects', label: 'Projects', icon: FolderKanban },
     { id: 'leaders', label: 'Team Leaders', icon: UserCheck },
     { id: 'roles', label: 'Roles', icon: Shield },
+    { id: 'notifications', label: 'Notification Settings', icon: Bell },
     { id: 'login-history', label: 'Login History', icon: History },
     { id: 'activity-history', label: 'Activity History', icon: ClipboardList },
     { id: 'photos', label: 'Member Photos', icon: Camera },
@@ -1264,6 +1266,58 @@ export default function AdminControlPanel() {
         }
     }
   })()
+
+  const whatsappCancellationCard = (
+    <Card className="h-fit space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Bell className="w-5 h-5 text-cyan-200 shrink-0" />
+          <h2 className="text-base font-semibold text-white leading-snug">
+            WhatsApp Cancellation Notification
+          </h2>
+        </div>
+        <Badge variant={whatsappCancellation.enabled ? 'success' : 'warning'}>
+          {whatsappCancellation.enabled ? 'ON' : 'OFF'}
+        </Badge>
+      </div>
+      <p className="text-xs text-slate-200 leading-relaxed">
+        When enabled, deleting a meeting automatically queues a WhatsApp{' '}
+        <span className="font-mono text-cyan-200">tc_meeting_cancelled</span>{' '}
+        notification for approved, opted-in invitees (excluding the host).
+      </p>
+      <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-white">
+            Status: {whatsappCancellation.enabled ? 'ON' : 'OFF'}
+          </p>
+          <p className="text-[11px] text-slate-300">
+            {whatsappCancellation.enabled
+              ? 'Invitees will be notified when a meeting is deleted.'
+              : 'Deleting a meeting will not send WhatsApp alerts.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={whatsappCancellation.enabled}
+          aria-label="WhatsApp Cancellation Notification"
+          disabled={savingWhatsappSetting}
+          onClick={() => void handleToggleWhatsappCancellation()}
+          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50 ${
+            whatsappCancellation.enabled
+              ? 'bg-emerald-500/80 border-emerald-300/60'
+              : 'bg-white/15 border-white/25'
+          }`}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+              whatsappCancellation.enabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+    </Card>
+  )
 
   return (
     <div className="space-y-6">
@@ -2488,58 +2542,15 @@ export default function AdminControlPanel() {
               </Card>
 
               {/* WhatsApp Cancellation Notification Setting Card */}
-              <Card className="h-fit space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Bell className="w-5 h-5 text-cyan-200 shrink-0" />
-                    <h2 className="text-base font-semibold text-white leading-snug">
-                      WhatsApp Cancellation Notification
-                    </h2>
-                  </div>
-                  <Badge variant={whatsappCancellation.enabled ? 'success' : 'warning'}>
-                    {whatsappCancellation.enabled ? 'ON' : 'OFF'}
-                  </Badge>
-                </div>
-                <p className="text-xs text-slate-200 leading-relaxed">
-                  When enabled, deleting a meeting automatically queues a WhatsApp{' '}
-                  <span className="font-mono text-cyan-200">tc_meeting_cancelled</span>{' '}
-                  notification for approved, opted-in invitees (excluding the host).
-                </p>
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold text-white">
-                      Status: {whatsappCancellation.enabled ? 'ON' : 'OFF'}
-                    </p>
-                    <p className="text-[11px] text-slate-300">
-                      {whatsappCancellation.enabled
-                        ? 'Invitees will be notified when a meeting is deleted.'
-                        : 'Deleting a meeting will not send WhatsApp alerts.'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={whatsappCancellation.enabled}
-                    aria-label="WhatsApp Cancellation Notification"
-                    disabled={savingWhatsappSetting}
-                    onClick={() => void handleToggleWhatsappCancellation()}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50 ${
-                      whatsappCancellation.enabled
-                        ? 'bg-emerald-500/80 border-emerald-300/60'
-                        : 'bg-white/15 border-white/25'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                        whatsappCancellation.enabled ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-                </div>
-              </Card>
+              {whatsappCancellationCard}
             </div>
           </div>
         )}
+
+          {/* I. DEDICATED NOTIFICATION SETTINGS TAB */}
+          {activeTab === 'notifications' && (
+            <div className="max-w-xl">{whatsappCancellationCard}</div>
+          )}
 
           {/* J. SEPARATE LOGIN HISTORY */}
           {activeTab === 'login-history' && <LoginHistorySection />}
