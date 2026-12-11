@@ -18,9 +18,9 @@ const variants = {
   aqua:
     'text-[#051b26] font-semibold bg-[linear-gradient(180deg,#74f2ec_0%,#34d8d8_55%,#16b8c4_100%)] border border-white/60 shadow-[0_10px_24px_-6px_rgba(34,211,238,0.52),inset_0_1.5px_0_rgba(255,255,255,0.82)] hover:brightness-105 focus-visible:ring-white',
   secondary:
-    'text-white bg-white/15 hover:bg-white/25 border border-white/30 shadow-[0_8px_20px_-8px_rgba(3,6,20,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] focus-visible:ring-cyan-300',
+    'tc-ui-btn-secondary text-white bg-white/15 hover:bg-white/25 border border-white/30 shadow-[0_8px_20px_-8px_rgba(3,6,20,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] focus-visible:ring-cyan-300',
   ghost:
-    'text-slate-100 bg-transparent hover:bg-white/14 border border-transparent hover:border-white/20 focus-visible:ring-cyan-300',
+    'tc-ui-btn-ghost text-slate-100 bg-transparent hover:bg-white/14 border border-transparent hover:border-white/20 focus-visible:ring-cyan-300',
   danger:
     'text-white bg-[linear-gradient(180deg,#fb7185_0%,#e11d48_100%)] border border-rose-200/45 shadow-[0_10px_24px_-6px_rgba(225,29,72,0.58),inset_0_1.5px_0_rgba(255,255,255,0.55)] hover:brightness-110 focus-visible:ring-rose-300',
   success:
@@ -62,8 +62,8 @@ export default function Button({
       disabled={isDisabled}
       aria-busy={loading}
       className={`
-        group relative inline-flex items-center justify-center gap-2 font-medium rounded-full
-        tc-btn-interactive transition-all duration-200
+        group relative overflow-hidden inline-flex items-center justify-center gap-2 font-medium rounded-full
+        tc-btn-interactive tc-liquid-btn
         focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1026]
         disabled:opacity-60 disabled:cursor-not-allowed
         ${variants[activeVariant]} ${sizes[size]} ${className}

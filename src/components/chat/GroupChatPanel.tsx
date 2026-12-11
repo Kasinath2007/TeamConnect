@@ -19,6 +19,7 @@ import {
   ToastBanner,
 } from '../ui'
 import { useAuth } from '../../hooks/useAuth'
+import { useTheme } from '../../hooks/useTheme'
 import { supabase } from '../../lib/supabase'
 import {
   deleteGroupMessage,
@@ -35,6 +36,8 @@ interface GroupChatPanelProps {
 
 export default function GroupChatPanel({ compact = false }: GroupChatPanelProps) {
   const { user, role } = useAuth()
+  const { theme } = useTheme()
+  const isLight = theme === 'light'
   const navigate = useNavigate()
   const isAdmin = role === 'admin'
 
@@ -294,17 +297,19 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
                   }`}
                 >
                   <div
-                    className={`flex items-center gap-2 text-xs text-slate-200 ${
-                      isOwn ? 'justify-end' : ''
-                    }`}
+                    className={`flex items-center gap-2 text-xs ${
+                      isLight ? 'text-[#405477]' : 'text-slate-200'
+                    } ${isOwn ? 'justify-end' : ''}`}
                   >
-                    <span className="font-semibold text-white">{msg.sender_name}</span>
+                    <span className={`font-semibold ${isLight ? 'text-[#172554]' : 'text-white'}`}>
+                      {msg.sender_name}
+                    </span>
                     {msg.sender_member_id && (
-                      <span className="text-[11px] text-cyan-200 font-medium">
+                      <span className={`text-[11px] font-medium ${isLight ? 'text-[#172554]' : 'text-cyan-200'}`}>
                         ({msg.sender_member_id})
                       </span>
                     )}
-                    <span className="text-[11px] text-slate-300 tabular-nums">
+                    <span className={`text-[11px] tabular-nums ${isLight ? 'text-[#405477]' : 'text-slate-300'}`}>
                       {new Date(msg.created_at).toLocaleTimeString([], {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -316,7 +321,9 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
                     <div
                       className={`px-4 py-2.5 rounded-2xl text-sm whitespace-pre-wrap break-words backdrop-blur-md border ${
                         isOwn
-                          ? 'bg-gradient-to-br from-violet-500/80 via-indigo-500/75 to-blue-600/75 text-white border-white/40 rounded-tr-sm shadow-[0_10px_24px_-8px_rgba(109,74,255,0.6),inset_0_1px_0_rgba(255,255,255,0.45)]'
+                          ? 'bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white border-white/40 rounded-tr-sm shadow-[0_10px_24px_-8px_rgba(109,74,255,0.5),inset_0_1px_0_rgba(255,255,255,0.45)]'
+                          : isLight
+                          ? 'bg-[linear-gradient(135deg,#D5E9FF_0%,#DCD5FF_100%)] border-[#A9CCFF] text-[#172554] rounded-tl-sm shadow-sm'
                           : 'bg-white/14 border-white/25 text-white rounded-tl-sm shadow-[0_8px_20px_-8px_rgba(3,6,20,0.5),inset_0_1px_0_rgba(255,255,255,0.3)]'
                       }`}
                     >
@@ -327,7 +334,11 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
                       <button
                         type="button"
                         onClick={() => setMessageToDelete(msg)}
-                        className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-200 hover:text-rose-200 hover:bg-rose-500/25 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                        className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                          isLight
+                            ? 'text-slate-600 hover:text-rose-700 hover:bg-rose-500/20'
+                            : 'text-slate-200 hover:text-rose-200 hover:bg-rose-500/25'
+                        }`}
                         title={isOwn ? 'Delete my message' : 'Delete message (Admin)'}
                         aria-label="Delete message"
                       >
@@ -346,18 +357,34 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
       {/* Floating Glass Pill Composer */}
       <form
         onSubmit={handleSend}
-        className="relative p-3.5 sm:p-4 border-t border-white/15 bg-white/[0.06] space-y-2"
+        className={`relative p-3.5 sm:p-4 border-t space-y-2 ${
+          isLight
+            ? 'border-[#A9CCFF] bg-[linear-gradient(90deg,rgba(185,220,255,0.7)_0%,rgba(220,213,255,0.65)_52%,rgba(246,213,237,0.7)_100%)]'
+            : 'border-white/15 bg-white/[0.06]'
+        }`}
       >
         {mentionSuggestions.length > 0 && (
-          <div className="absolute left-3.5 right-3.5 bottom-full mb-2 rounded-2xl border border-white/25 bg-[#0b1730]/95 backdrop-blur-xl shadow-2xl overflow-hidden z-20">
-            <div className="px-3.5 py-2 border-b border-white/15 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-sky-200">
+          <div
+            className={`absolute left-3.5 right-3.5 bottom-full mb-2 rounded-2xl border backdrop-blur-xl shadow-2xl overflow-hidden z-20 ${
+              isLight
+                ? 'border-[#A9CCFF] bg-[linear-gradient(155deg,#D5E9FF_0%,#DCD5FF_55%,#F6D5ED_100%)] text-[#172554]'
+                : 'border-white/25 bg-[#0b1730]/95 text-white'
+            }`}
+          >
+            <div
+              className={`px-3.5 py-2 border-b flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider ${
+                isLight ? 'border-[#A9CCFF] text-[#172554]' : 'border-white/15 text-sky-200'
+              }`}
+            >
               <span className="inline-flex items-center gap-1.5">
                 <Lock className="w-3 h-3" />
                 Open Private 1-on-1 Chat
               </span>
-              <span className="text-slate-300 font-normal normal-case">Click a member</span>
+              <span className={`font-normal normal-case ${isLight ? 'text-[#405477]' : 'text-slate-300'}`}>
+                Click a member
+              </span>
             </div>
-            <div className="max-h-56 overflow-y-auto divide-y divide-white/10">
+            <div className={`max-h-56 overflow-y-auto divide-y ${isLight ? 'divide-[#A9CCFF]/60' : 'divide-white/10'}`}>
               {mentionSuggestions.map((member) => (
                 <button
                   key={member.id}
@@ -366,15 +393,19 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
                     setDraft('')
                     navigate(`/chat?tab=dm&dm=${encodeURIComponent(member.id)}`)
                   }}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-white/10 transition-colors text-left"
+                  className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors text-left ${
+                    isLight ? 'hover:bg-[#B9DCFF]/75' : 'hover:bg-white/10'
+                  }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Avatar src={member.avatar_url ?? undefined} name={member.full_name} size="sm" />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-white truncate">
+                      <p className={`text-sm font-medium truncate ${isLight ? 'text-[#172554]' : 'text-white'}`}>
                         {member.full_name}
                       </p>
-                      <p className="text-xs text-sky-200 font-mono">@{member.member_id}</p>
+                      <p className={`text-xs font-mono ${isLight ? 'text-[#405477]' : 'text-sky-200'}`}>
+                        @{member.member_id}
+                      </p>
                     </div>
                   </div>
                   <PresenceBadge
@@ -389,7 +420,13 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
           </div>
         )}
 
-        <div className="flex items-center gap-2 rounded-full p-1.5 bg-white/12 border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]">
+        <div
+          className={`flex items-center gap-2 rounded-full p-1.5 border ${
+            isLight
+              ? 'bg-[#D5E9FF]/95 border-[#A9CCFF] shadow-sm'
+              : 'bg-white/12 border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.32)]'
+          }`}
+        >
           <input
             type="text"
             value={draft}
@@ -397,7 +434,9 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
             maxLength={1000}
             aria-label="Write a message to All Members Group"
             placeholder="Write a message or type @MemberID for private chat..."
-            className="flex-1 bg-transparent px-3.5 py-2 text-sm text-white placeholder-slate-300 focus:outline-none"
+            className={`flex-1 bg-transparent px-3.5 py-2 text-sm focus:outline-none ${
+              isLight ? 'text-[#172554] placeholder-[#405477]' : 'text-white placeholder-slate-300'
+            }`}
             disabled={sending}
           />
           <Button
@@ -414,9 +453,13 @@ export default function GroupChatPanel({ compact = false }: GroupChatPanelProps)
             Send
           </Button>
         </div>
-        <div className="flex justify-between text-[11px] text-slate-200 px-2">
+        <div
+          className={`flex justify-between gap-2 text-[11px] px-2 md:pr-16 ${
+            isLight ? 'text-[#405477]' : 'text-slate-200'
+          }`}
+        >
           <span>Messages are visible only to approved TeamConnect members and admins.</span>
-          <span className="tabular-nums">{draft.length}/1000</span>
+          <span className="tabular-nums font-medium shrink-0">{draft.length}/1000</span>
         </div>
       </form>
 

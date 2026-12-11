@@ -9,6 +9,7 @@ import {
 } from './auth-context'
 import { parseUserRole, type UserRole } from '../types/auth'
 import { useTheme } from '../hooks/useTheme'
+import { resolveAvatarMap } from '../services/teamconnect'
 import type { Profile } from '../types/database'
 
 interface AccountContextLookup {
@@ -24,10 +25,8 @@ async function resolveSingleAvatar(rawAvatar: string | null): Promise<string | n
     return rawAvatar
   }
   try {
-    const { data } = await supabase.storage
-      .from('member_avatars')
-      .createSignedUrl(rawAvatar, 3600)
-    return data?.signedUrl ?? null
+    const map = await resolveAvatarMap([rawAvatar])
+    return map.get(rawAvatar) ?? null
   } catch {
     return null
   }
@@ -49,21 +48,48 @@ async function fetchRoleAndProfile(userId: string): Promise<AccountContextLookup
       ])
 
       if (roleRes.error) {
+        const errCode = roleRes.error.code ?? ''
+        const errMsg = (roleRes.error.message ?? '').toLowerCase()
+        const isRlsOrAuthError =
+          errCode === '42501' ||
+          errCode === 'PGRST301' ||
+          errMsg.includes('permission denied') ||
+          errMsg.includes('row-level security') ||
+          errMsg.includes('jwt') ||
+          errMsg.includes('unauthorized')
+        const isNetworkError =
+          errMsg.includes('fetch') ||
+          errMsg.includes('network') ||
+          errMsg.includes('timeout')
+
         return {
           role: null,
           profile: null,
           avatarUrl: null,
-          error: 'Unable to verify your account role. Please try again.',
+          error: isRlsOrAuthError
+            ? 'Role lookup was blocked by permissions/RLS (user_roles). Please sign out and sign in again, or contact an administrator.'
+            : isNetworkError
+            ? 'Network error while verifying your workspace role. Please check your connection and retry.'
+            : `Database error while reading your workspace role (${errCode || 'query failed'}). Please try again.`,
         }
       }
 
-      const parsedRole = parseUserRole(roleRes.data?.role)
+      if (!roleRes.data) {
+        return {
+          role: null,
+          profile: null,
+          avatarUrl: null,
+          error: 'Signed in, but zero role rows were returned for this account in user_roles. Please contact an administrator.',
+        }
+      }
+
+      const parsedRole = parseUserRole(roleRes.data.role)
       if (!parsedRole) {
         return {
           role: null,
           profile: null,
           avatarUrl: null,
-          error: 'No valid role is assigned to this account. Please contact an administrator.',
+          error: 'An unrecognized workspace role is assigned to this account. Please contact an administrator.',
         }
       }
 
@@ -75,7 +101,10 @@ async function fetchRoleAndProfile(userId: string): Promise<AccountContextLookup
         : null
 
       const avatarUrl = profileData?.avatar_url
-        ? await resolveSingleAvatar(profileData.avatar_url)
+        ? await Promise.race([
+            resolveSingleAvatar(profileData.avatar_url),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 350)),
+          ])
         : null
 
       return {
@@ -89,7 +118,7 @@ async function fetchRoleAndProfile(userId: string): Promise<AccountContextLookup
         role: null,
         profile: null,
         avatarUrl: null,
-        error: 'Unable to load your workspace session. Please try again.',
+        error: 'Network or connection error while loading your workspace role. Please retry.',
       }
     } finally {
       inFlightRoleAndProfile.delete(userId)

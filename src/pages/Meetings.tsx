@@ -20,6 +20,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
+import { useTheme } from '../hooks/useTheme'
 import { Avatar, ConfirmDialog } from '../components/ui'
 import { SplitReveal } from '../components/animations'
 import CreateMeetingModal from '../components/meetings/CreateMeetingModal'
@@ -77,6 +78,8 @@ function requestBrowserFullscreen() {
 
 export default function Meetings() {
   const { user, profile, role } = useAuth()
+  const { theme } = useTheme()
+  const isLight = theme === 'light'
   const isAdmin = role === 'admin'
   const navigate = useNavigate()
 
@@ -267,7 +270,11 @@ export default function Meetings() {
               void loadMeetingsData()
             }}
             disabled={isRefreshing}
-            className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 transition-colors"
+            className={`p-2.5 rounded-2xl border transition-colors ${
+              isLight
+                ? 'bg-[#D5E9FF]/90 hover:bg-[#B9DCFF] border-[#A9CCFF] text-[#172554]'
+                : 'bg-white/10 hover:bg-white/15 border-white/15 text-slate-200'
+            }`}
             title="Refresh Meetings"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -311,25 +318,45 @@ export default function Meetings() {
       {/* Quick Launch & Join Hero Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Card 1: Start Instant Meeting */}
-        <div className="glass-navy rounded-3xl p-5 border border-white/15 shadow-xl relative overflow-hidden group">
+        <div
+          className={`rounded-3xl p-5 border shadow-xl relative overflow-hidden group ${
+            isLight
+              ? 'bg-[linear-gradient(145deg,rgba(185,220,255,0.88)_0%,rgba(213,233,255,0.92)_100%)] border-[#A9CCFF] shadow-[0_14px_30px_-10px_rgba(23,37,84,0.14)]'
+              : 'glass-navy border-white/15'
+          }`}
+        >
           <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 flex items-center justify-center">
+            <div
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center ${
+                isLight
+                  ? 'bg-cyan-500/20 text-cyan-800 border-cyan-500/45'
+                  : 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
+              }`}
+            >
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Instant Meeting</h3>
-              <p className="text-[11px] text-slate-400">Launch a private room right now</p>
+              <h3 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                Instant Meeting
+              </h3>
+              <p className={`text-[11px] ${isLight ? 'text-slate-700' : 'text-slate-400'}`}>
+                Launch a private room right now
+              </p>
             </div>
           </div>
-          <p className="text-xs text-slate-300 mb-4 leading-relaxed">
+          <p className={`text-xs mb-4 leading-relaxed ${isLight ? 'text-slate-800' : 'text-slate-300'}`}>
             Generate an instant video room with live audio, camera & screen sharing.
           </p>
           <button
             type="button"
             onClick={handleStartInstant}
             disabled={startingInstant}
-            className="w-full py-2.5 rounded-xl text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 transition-all flex items-center justify-center gap-2"
+            className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              isLight
+                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-md shadow-cyan-500/25'
+                : 'bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200'
+            }`}
           >
             <span>{startingInstant ? 'Launching...' : 'Start Now'}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -337,24 +364,44 @@ export default function Meetings() {
         </div>
 
         {/* Card 2: Schedule Meeting */}
-        <div className="glass-navy rounded-3xl p-5 border border-white/15 shadow-xl relative overflow-hidden group">
+        <div
+          className={`rounded-3xl p-5 border shadow-xl relative overflow-hidden group ${
+            isLight
+              ? 'bg-[linear-gradient(145deg,rgba(220,213,255,0.9)_0%,rgba(246,213,237,0.92)_100%)] border-[#EAB5DC] shadow-[0_14px_30px_-10px_rgba(233,169,213,0.26)]'
+              : 'glass-navy border-white/15'
+          }`}
+        >
           <div className="absolute top-0 right-0 w-32 h-32 bg-violet-500/10 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-300 border border-violet-400/30 flex items-center justify-center">
+            <div
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center ${
+                isLight
+                  ? 'bg-pink-500/20 text-purple-800 border-pink-400/45'
+                  : 'bg-violet-500/20 text-violet-300 border-violet-400/30'
+              }`}
+            >
               <Calendar className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Schedule Meeting</h3>
-              <p className="text-[11px] text-slate-400">Set date, time & invite team</p>
+              <h3 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                Schedule Meeting
+              </h3>
+              <p className={`text-[11px] ${isLight ? 'text-slate-700' : 'text-slate-400'}`}>
+                Set date, time & invite team
+              </p>
             </div>
           </div>
-          <p className="text-xs text-slate-300 mb-4 leading-relaxed">
+          <p className={`text-xs mb-4 leading-relaxed ${isLight ? 'text-slate-800' : 'text-slate-300'}`}>
             Notify attendees automatically with calendar reminders and waiting room control.
           </p>
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="w-full py-2.5 rounded-xl text-xs font-bold bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-violet-200 transition-all flex items-center justify-center gap-2"
+            className={`w-full py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              isLight
+                ? 'bg-gradient-to-r from-violet-600 to-pink-600 hover:from-violet-500 hover:to-pink-500 text-white shadow-md shadow-pink-500/25'
+                : 'bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-violet-200'
+            }`}
           >
             <span>Create Schedule</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -362,15 +409,31 @@ export default function Meetings() {
         </div>
 
         {/* Card 3: Join with Room Code */}
-        <div className="glass-navy rounded-3xl p-5 border border-white/15 shadow-xl relative overflow-hidden">
+        <div
+          className={`rounded-3xl p-5 border shadow-xl relative overflow-hidden ${
+            isLight
+              ? 'bg-[linear-gradient(145deg,rgba(213,233,255,0.9)_0%,rgba(220,213,255,0.92)_100%)] border-[#A9CCFF] shadow-[0_14px_30px_-10px_rgba(23,37,84,0.14)]'
+              : 'glass-navy border-white/15'
+          }`}
+        >
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-300 border border-blue-400/30 flex items-center justify-center">
+            <div
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center ${
+                isLight
+                  ? 'bg-blue-500/20 text-blue-800 border-blue-500/45'
+                  : 'bg-blue-500/20 text-blue-300 border-blue-400/30'
+              }`}
+            >
               <Phone className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Join by Room ID</h3>
-              <p className="text-[11px] text-slate-400">Paste code to enter</p>
+              <h3 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                Join by Room ID
+              </h3>
+              <p className={`text-[11px] ${isLight ? 'text-slate-700' : 'text-slate-400'}`}>
+                Paste code to enter
+              </p>
             </div>
           </div>
           <form
@@ -387,12 +450,20 @@ export default function Meetings() {
               value={quickRoomCode}
               onChange={(e) => setQuickRoomCode(e.target.value)}
               placeholder="e.g. tc-a1b2-c3d4"
-              className="w-full px-3 py-2 rounded-xl text-xs bg-white/10 border border-white/15 text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-cyan-300"
+              className={`w-full px-3 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 ${
+                isLight
+                  ? 'bg-[#D5E9FF]/95 border-[#A9CCFF] text-[#172554] placeholder-[#405477] focus:ring-[#B9DCFF]'
+                  : 'bg-white/10 border-white/15 text-white placeholder-slate-400 focus:ring-cyan-300'
+              }`}
             />
             <button
               type="submit"
               disabled={!quickRoomCode.trim() || meetingConnecting}
-              className="w-full py-2 rounded-xl text-xs font-bold bg-blue-500/25 hover:bg-blue-500/35 border border-blue-400/40 text-blue-200 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40"
+              className={`w-full py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-45 ${
+                isLight
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-md shadow-blue-500/25'
+                  : 'bg-blue-500/25 hover:bg-blue-500/35 border border-blue-400/40 text-blue-200'
+              }`}
             >
               <span>{meetingConnecting ? 'Connecting...' : 'Join Meeting'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -402,7 +473,11 @@ export default function Meetings() {
       </div>
 
       {/* Tabs and Search Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-white/10">
+      <div
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b ${
+          isLight ? 'border-sky-400/40' : 'border-white/10'
+        }`}
+      >
         {/* Category Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {[
@@ -420,7 +495,11 @@ export default function Meetings() {
                 onClick={() => setActiveTab(tab.id as MeetingTab)}
                 className={`shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                   isActive
-                    ? 'bg-white/20 text-white border border-white/30 shadow-sm'
+                    ? isLight
+                      ? 'bg-gradient-to-r from-sky-500/25 to-pink-500/25 border border-sky-500/60 text-slate-950 shadow-sm'
+                      : 'bg-white/20 text-white border border-white/30 shadow-sm'
+                    : isLight
+                    ? 'text-slate-700 hover:text-slate-950 hover:bg-sky-200/50'
                     : 'text-slate-400 hover:text-white hover:bg-white/5'
                 }`}
               >
@@ -431,7 +510,13 @@ export default function Meetings() {
                 {tab.count > 0 && (
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                      isActive ? 'bg-white/30 text-white' : 'bg-white/10 text-slate-300'
+                      isActive
+                        ? isLight
+                          ? 'bg-sky-500/25 text-slate-950'
+                          : 'bg-white/30 text-white'
+                        : isLight
+                        ? 'bg-sky-200/75 text-slate-800'
+                        : 'bg-white/10 text-slate-300'
                     }`}
                   >
                     {tab.count}
@@ -444,13 +529,21 @@ export default function Meetings() {
 
         {/* Search */}
         <div className="relative min-w-[220px]">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+          <Search
+            className={`w-3.5 h-3.5 absolute left-3 top-2.5 ${
+              isLight ? 'text-slate-600' : 'text-slate-400'
+            }`}
+          />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search meetings..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-white/5 border border-white/10 text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-violet-400"
+            className={`w-full pl-8 pr-3 py-1.5 rounded-xl text-xs border focus:outline-none focus:ring-2 ${
+              isLight
+                ? 'bg-[#D5E9FF]/95 border-[#A9CCFF] text-[#172554] placeholder-[#405477] focus:ring-[#B9DCFF]'
+                : 'bg-white/5 border-white/10 text-white placeholder-slate-400 focus:ring-violet-400'
+            }`}
           />
         </div>
       </div>
@@ -992,18 +1085,35 @@ function EmptyState({
   actionLabel?: string
   onAction?: () => void
 }) {
+  const { theme } = useTheme()
+  const isLight = theme === 'light'
+
   return (
-    <div className="py-16 px-4 rounded-3xl glass-navy border border-white/10 text-center max-w-lg mx-auto space-y-3">
-      <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto text-cyan-300">
+    <div
+      className={`py-16 px-4 rounded-3xl border text-center max-w-lg mx-auto space-y-3 ${
+        isLight
+          ? 'bg-[linear-gradient(145deg,rgba(213,233,255,0.9)_0%,rgba(220,213,255,0.88)_50%,rgba(246,213,237,0.9)_100%)] border-[#A9CCFF] shadow-[0_14px_32px_-10px_rgba(23,37,84,0.14)]'
+          : 'glass-navy border-white/10'
+      }`}
+    >
+      <div
+        className={`w-12 h-12 rounded-2xl border flex items-center justify-center mx-auto ${
+          isLight
+            ? 'bg-[#B9DCFF]/80 border-[#A9CCFF] text-[#172554]'
+            : 'bg-white/5 border-white/10 text-cyan-300'
+        }`}
+      >
         <Icon className="w-6 h-6" />
       </div>
-      <h3 className="text-sm font-bold text-white">{title}</h3>
-      <p className="text-xs text-slate-400 leading-relaxed">{description}</p>
+      <h3 className={`text-sm font-bold ${isLight ? 'text-[#172554]' : 'text-white'}`}>{title}</h3>
+      <p className={`text-xs leading-relaxed ${isLight ? 'text-[#405477]' : 'text-slate-400'}`}>
+        {description}
+      </p>
       {actionLabel && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="mt-3 px-4 py-2 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white transition-colors"
+          className="mt-3 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-md transition-colors"
         >
           {actionLabel}
         </button>

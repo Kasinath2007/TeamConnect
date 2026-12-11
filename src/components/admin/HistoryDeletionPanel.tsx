@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CalendarRange,
@@ -129,6 +129,42 @@ export function HistoryDeletionToolbar({
     setModalState({ mode: 'clear_all' })
   }
 
+  const [holdProgress, setHoldProgress] = useState(0)
+  const [holdingClearAll, setHoldingClearAll] = useState(false)
+  const holdRafRef = useRef<number | null>(null)
+
+  const cancelHoldClearAll = () => {
+    if (holdRafRef.current !== null) {
+      window.cancelAnimationFrame(holdRafRef.current)
+      holdRafRef.current = null
+    }
+    setHoldingClearAll(false)
+    setHoldProgress(0)
+  }
+
+  const startHoldClearAll = () => {
+    if (totalCount === 0) return
+    cancelHoldClearAll()
+    setHoldingClearAll(true)
+    const durationMs = 650
+    const startAt = performance.now()
+    const step = (now: number) => {
+      const pct = Math.min(100, ((now - startAt) / durationMs) * 100)
+      setHoldProgress(pct)
+      if (pct >= 100) {
+        holdRafRef.current = null
+        setHoldingClearAll(false)
+        setHoldProgress(0)
+        openClearAll()
+        return
+      }
+      holdRafRef.current = window.requestAnimationFrame(step)
+    }
+    holdRafRef.current = window.requestAnimationFrame(step)
+  }
+
+  useEffect(() => () => cancelHoldClearAll(), [])
+
   const handleConfirmDelete = async () => {
     if (!modalState) return
     if (
@@ -207,16 +243,37 @@ export function HistoryDeletionToolbar({
             >
               Delete by Date Range
             </Button>
-            <Button
+            <button
               type="button"
-              size="sm"
-              variant="danger"
               disabled={totalCount === 0}
-              icon={<Trash2 className="w-3.5 h-3.5" />}
-              onClick={openClearAll}
+              onPointerDown={startHoldClearAll}
+              onPointerUp={cancelHoldClearAll}
+              onPointerLeave={cancelHoldClearAll}
+              onPointerCancel={cancelHoldClearAll}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  openClearAll()
+                }
+              }}
+              aria-label={`Hold to clear all ${categoryLabel}`}
+              title={`Hold to clear all ${categoryLabel} (opens confirmation dialog)`}
+              className={`relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-full py-2 px-4 text-xs sm:text-sm min-h-[38px] font-medium text-white tc-liquid-btn border border-rose-300/45 bg-[linear-gradient(180deg,rgba(127,29,29,0.72)_0%,rgba(69,10,10,0.84)_100%)] shadow-[0_10px_24px_-6px_rgba(225,29,72,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-50 disabled:cursor-not-allowed ${
+                holdingClearAll && holdProgress > 30 ? 'tc-hold-tremor' : ''
+              }`}
             >
-              Clear All {categoryLabel}
-            </Button>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 bg-[linear-gradient(90deg,rgba(244,63,94,0.85),rgba(225,29,72,0.95))] transition-none"
+                style={{ width: `${holdProgress}%` }}
+              />
+              <Trash2 className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">
+                {holdingClearAll
+                  ? `Hold (${Math.round(holdProgress)}%)`
+                  : `Hold to Clear All ${categoryLabel}`}
+              </span>
+            </button>
           </div>
         </div>
 

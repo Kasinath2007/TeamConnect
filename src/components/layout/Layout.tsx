@@ -1,6 +1,8 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from './Navbar'
 import Sidebar from './Sidebar'
+import SupportFloatingButton from './SupportFloatingButton'
+import { BackToTopButton, ScrollProgressBar } from '../ui'
 import { useState } from 'react'
 import { useActiveMeeting } from '../../context/ActiveMeetingContext'
 
@@ -26,6 +28,15 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen liquid-canvas relative overflow-x-hidden text-white">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#07112b] focus:text-white focus:border focus:border-cyan-300 focus:shadow-lg focus:outline-none text-sm font-semibold"
+      >
+        Skip to main content
+      </a>
+
+      <ScrollProgressBar />
+
       {/* Ambient Liquid Glass Light Sources */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         <div className="liquid-orb absolute -top-28 -left-24 w-[32rem] h-[32rem] rounded-full bg-violet-600/35 blur-[110px]" />
@@ -50,12 +61,18 @@ export default function Layout() {
           onOpen={() => setSidebarOpen(true)}
           onClose={() => setSidebarOpen(false)}
         />
-        <main className="relative z-10 flex-1 px-3 pt-[5.25rem] pb-24 sm:px-5 md:pl-[16.5rem] md:pr-5 md:pt-24 md:pb-8 lg:pr-6 min-w-0">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative z-10 flex-1 px-3 pt-[5.25rem] pb-24 sm:px-5 md:pl-[16.5rem] md:pr-5 md:pt-24 md:pb-8 lg:pr-6 min-w-0 focus:outline-none"
+        >
           <div key={location.pathname} className="animate-page-in">
             <Outlet />
           </div>
         </main>
       </div>
+      <BackToTopButton />
+      <SupportFloatingButton />
     </div>
   )
 }

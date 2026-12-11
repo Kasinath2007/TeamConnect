@@ -22,9 +22,11 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  CopyButton,
   ImageCropModal,
   Modal,
   PageLoadingSkeleton,
+  PasswordStrengthMeter,
   PresenceBadge,
   StatsCard,
   ToastBanner,
@@ -362,8 +364,8 @@ export default function MemberDashboard() {
         }
         className="rounded-3xl"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-1">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 p-1">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2.5 flex-wrap">
               <SplitReveal as="h1" className="section-title" text="Member Dashboard" />
               <Badge variant="default">
@@ -379,15 +381,16 @@ export default function MemberDashboard() {
                 lastSeenAt={profile?.last_seen_at}
               />
             </div>
-            <p className="section-subtitle mt-1">
+            <p className="section-subtitle mt-1.5 max-w-2xl">
               Welcome back, {displayName}. Manage your personal profile, view your team and projects, and chat with your colleagues.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col items-stretch sm:items-end gap-2.5 shrink-0 w-full sm:w-48">
             <Button
               variant="secondary"
               size="sm"
+              className="w-full justify-center"
               icon={<Pencil className="w-4 h-4" />}
               onClick={() => setEditOpen(true)}
             >
@@ -396,6 +399,7 @@ export default function MemberDashboard() {
             <Button
               variant="secondary"
               size="sm"
+              className="w-full justify-center"
               icon={<KeyRound className="w-4 h-4" />}
               onClick={() => setPasswordOpen(true)}
             >
@@ -498,13 +502,16 @@ export default function MemberDashboard() {
                       {profile?.member_id ?? 'N/A'}
                     </span>
                   </Badge>
+                  {profile?.member_id && (
+                    <CopyButton value={profile.member_id} label="Copy Member ID" />
+                  )}
                   <Badge variant="success">{profile?.approval_status ?? 'approved'}</Badge>
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/30 bg-white/15 hover:bg-white/25 text-xs font-medium text-white cursor-pointer transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] focus-within:ring-2 focus-within:ring-cyan-300">
+              <label className="tc-ui-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/30 bg-white/15 hover:bg-white/25 text-xs font-medium text-white cursor-pointer transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] focus-within:ring-2 focus-within:ring-cyan-300">
                 <Camera className="w-4 h-4" />
                 {photoFile ? 'Change Selected' : 'Upload Photo'}
                 <input
@@ -559,7 +566,7 @@ export default function MemberDashboard() {
               {profile.skills.map((skill) => (
                 <span
                   key={skill}
-                  className="px-3 py-1 rounded-full bg-white/15 border border-white/25 text-white text-xs font-medium"
+                  className="px-3 py-1 rounded-full bg-white/15 border border-sky-400/35 text-white text-xs font-medium"
                 >
                   {skill}
                 </span>
@@ -567,7 +574,7 @@ export default function MemberDashboard() {
             </div>
           )}
 
-          <div className="pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <div className="pt-4 border-t border-sky-400/35 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div>
               <p className="text-slate-300">Account Email</p>
               <p className="font-medium text-white truncate">{user?.email}</p>
@@ -1084,6 +1091,7 @@ export default function MemberDashboard() {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            <PasswordStrengthMeter password={newPassword} />
           </div>
           <div>
             <label htmlFor="memberConfirmPw" className="block text-sm font-medium text-slate-100 mb-1">

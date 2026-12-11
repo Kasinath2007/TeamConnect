@@ -45,12 +45,27 @@ export default function SplitReveal({
     const element = containerRef.current
     if (!element) return
 
+    const rect = element.getBoundingClientRect()
+    if (rect.top < window.innerHeight && rect.bottom > 0) {
+      hasAnimatedRef.current = true
+      setIsVisible(true)
+      return
+    }
+
+    const fallbackTimer = window.setTimeout(() => {
+      if (!hasAnimatedRef.current) {
+        hasAnimatedRef.current = true
+        setIsVisible(true)
+      }
+    }, 350)
+
     const observer = new IntersectionObserver(
       (entries) => {
         const [entry] = entries
         if (entry.isIntersecting && !hasAnimatedRef.current) {
           hasAnimatedRef.current = true
           setIsVisible(true)
+          window.clearTimeout(fallbackTimer)
           observer.disconnect()
         }
       },
@@ -60,6 +75,7 @@ export default function SplitReveal({
     observer.observe(element)
 
     return () => {
+      window.clearTimeout(fallbackTimer)
       observer.disconnect()
     }
   }, [threshold])

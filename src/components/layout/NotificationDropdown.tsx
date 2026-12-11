@@ -79,6 +79,7 @@ export default function NotificationDropdown({
     deleteNotification,
   } = useNotifications()
   const { theme } = useTheme()
+  const isLight = theme === 'light'
   const navigate = useNavigate()
 
   const dropdownRef = useRef<HTMLDivElement | null>(null)
@@ -275,19 +276,33 @@ export default function NotificationDropdown({
         zIndex: 99999,
       }}
       data-theme={theme}
-      className="tc-notif-dropdown rounded-3xl p-4 border border-violet-500/35 bg-gradient-to-b from-[#16133a]/95 via-[#0c102c]/96 to-[#070a1e]/98 text-white shadow-[0_28px_70px_rgba(0,0,0,0.92),0_0_40px_rgba(124,58,237,0.22)] backdrop-blur-2xl animate-modal-in transition-all flex flex-col"
+      className={`tc-notif-dropdown rounded-3xl p-4 border backdrop-blur-2xl animate-modal-in transition-all flex flex-col ${
+        isLight
+          ? 'border-[#a9ccff]/90 text-[#172554]'
+          : 'border-violet-500/35 bg-gradient-to-b from-[#16133a]/95 via-[#0c102c]/96 to-[#070a1e]/98 text-white shadow-[0_28px_70px_rgba(0,0,0,0.92),0_0_40px_rgba(124,58,237,0.22)]'
+      }`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-violet-500/25">
+      <div
+        className={`flex items-center justify-between gap-2 pb-3 border-b ${
+          isLight ? 'border-[#a9ccff]/70' : 'border-violet-500/25'
+        }`}
+      >
         <div className="flex items-center gap-2.5">
           <img
             src="/images/team-connect-logo.jpg"
             alt="Team Connect"
-            className="w-9 h-9 rounded-full object-cover border border-violet-400/40 shadow-md shrink-0 bg-[#0e1232]"
+            className={`w-9 h-9 rounded-full object-cover border shadow-md shrink-0 ${
+              isLight ? 'border-sky-400/60 bg-sky-100' : 'border-violet-400/40 bg-[#0e1232]'
+            }`}
           />
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold tracking-tight text-white">
+              <h3
+                className={`text-sm font-bold tracking-tight ${
+                  isLight ? 'text-[#172554]' : 'text-white'
+                }`}
+              >
                 Notifications
               </h3>
               {totalUnreadCount > 0 && (
@@ -296,7 +311,7 @@ export default function NotificationDropdown({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-violet-200/80">
+            <p className={`text-[11px] ${isLight ? 'text-[#405477]' : 'text-violet-200/80'}`}>
               Workspace alerts & updates
             </p>
           </div>
@@ -308,7 +323,11 @@ export default function NotificationDropdown({
               type="button"
               onClick={() => void markAllRead()}
               title="Mark all as read"
-              className="text-xs text-cyan-300 hover:text-white hover:underline inline-flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-white/10 transition-colors font-semibold"
+              className={`tc-liquid-btn text-xs hover:underline inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors font-semibold ${
+                isLight
+                  ? 'text-sky-700 hover:text-[#172554] hover:bg-sky-200/60'
+                  : 'text-cyan-300 hover:text-white hover:bg-white/10'
+              }`}
             >
               <CheckCheck className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Mark all read</span>
@@ -319,7 +338,11 @@ export default function NotificationDropdown({
             type="button"
             onClick={() => setShowPrefs((s) => !s)}
             title="Notification preferences"
-            className="p-1.5 rounded-full hover:bg-white/10 text-violet-200 hover:text-white transition-colors"
+            className={`tc-liquid-btn p-1.5 rounded-full transition-colors ${
+              isLight
+                ? 'text-sky-700 hover:text-[#172554] hover:bg-sky-200/60'
+                : 'text-violet-200 hover:text-white hover:bg-white/10'
+            }`}
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -328,7 +351,11 @@ export default function NotificationDropdown({
             type="button"
             onClick={onClose}
             aria-label="Close notifications"
-            className="p-1.5 rounded-full hover:bg-white/10 text-violet-200 hover:text-white transition-colors"
+            className={`tc-liquid-btn p-1.5 rounded-full transition-colors ${
+              isLight
+                ? 'text-sky-700 hover:text-[#172554] hover:bg-sky-200/60'
+                : 'text-violet-200 hover:text-white hover:bg-white/10'
+            }`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -337,8 +364,16 @@ export default function NotificationDropdown({
 
       {/* Preferences accordion */}
       {showPrefs && (
-        <div className="my-2.5 p-3 rounded-2xl bg-[#12163b]/90 border border-violet-500/35 space-y-2 text-xs text-violet-100 shadow-inner animate-fadeIn">
-          <p className="font-semibold text-white">Popup Preferences</p>
+        <div
+          className={`my-2.5 p-3 rounded-2xl border space-y-2 text-xs shadow-inner animate-fadeIn ${
+            isLight
+              ? 'bg-gradient-to-br from-[#d5e9ff]/90 via-[#dcd5ff]/85 to-[#f6d5ed]/90 border-[#a9ccff]/85 text-[#172554]'
+              : 'bg-[#12163b]/90 border-violet-500/35 text-violet-100'
+          }`}
+        >
+          <p className={`font-semibold ${isLight ? 'text-[#172554]' : 'text-white'}`}>
+            Popup Preferences
+          </p>
           {(
             [
               ['group_messages', 'Group Chat popups'],
@@ -346,7 +381,12 @@ export default function NotificationDropdown({
               ['event_reminders', 'Event & Meeting alerts'],
             ] as const
           ).map(([key, label]) => (
-            <label key={key} className="flex items-center justify-between gap-2 cursor-pointer text-slate-200 hover:text-white">
+            <label
+              key={key}
+              className={`flex items-center justify-between gap-2 cursor-pointer ${
+                isLight ? 'text-[#283c63] hover:text-[#172554]' : 'text-slate-200 hover:text-white'
+              }`}
+            >
               <span>{label}</span>
               <input
                 type="checkbox"
@@ -357,7 +397,9 @@ export default function NotificationDropdown({
                     [key]: e.target.checked,
                   })
                 }
-                className="accent-violet-500 rounded cursor-pointer"
+                className={`rounded cursor-pointer ${
+                  isLight ? 'accent-cyan-600' : 'accent-violet-500'
+                }`}
               />
             </label>
           ))}
@@ -372,15 +414,29 @@ export default function NotificationDropdown({
             onClose()
             navigate('/chat?tab=dm')
           }}
-          className="w-full mt-2.5 p-2.5 rounded-2xl bg-gradient-to-r from-violet-900/50 via-indigo-900/50 to-purple-900/40 border border-violet-400/45 text-left flex items-center justify-between gap-2 hover:from-violet-900/70 hover:to-purple-900/60 transition-all shadow-md"
+          className={`w-full mt-2.5 p-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all shadow-md ${
+            isLight
+              ? 'bg-gradient-to-r from-[#b9dcff]/85 via-[#d5e9ff]/85 to-[#f6d5ed]/85 border-sky-400/70 hover:from-[#b9dcff] hover:to-[#f6d5ed] text-[#172554]'
+              : 'bg-gradient-to-r from-violet-900/50 via-indigo-900/50 to-purple-900/40 border-violet-400/45 hover:from-violet-900/70 hover:to-purple-900/60'
+          }`}
         >
-          <span className="inline-flex items-center gap-2 text-xs font-semibold text-cyan-200">
-            <MessageCircle className="w-4 h-4 text-cyan-300 shrink-0" />
+          <span
+            className={`inline-flex items-center gap-2 text-xs font-semibold ${
+              isLight ? 'text-[#172554]' : 'text-cyan-200'
+            }`}
+          >
+            <MessageCircle
+              className={`w-4 h-4 shrink-0 ${isLight ? 'text-cyan-700' : 'text-cyan-300'}`}
+            />
             <span>
               {unreadPrivateCount} unread private message{unreadPrivateCount === 1 ? '' : 's'}
             </span>
           </span>
-          <span className="text-[11px] font-bold text-cyan-300 inline-flex items-center gap-0.5 shrink-0">
+          <span
+            className={`text-[11px] font-bold inline-flex items-center gap-0.5 shrink-0 ${
+              isLight ? 'text-sky-800' : 'text-cyan-300'
+            }`}
+          >
             Open Chat
             <ChevronRight className="w-3 h-3" />
           </span>
@@ -409,17 +465,31 @@ export default function NotificationDropdown({
               onClick={() => setActiveCategory(tab.id as FilterCategory)}
               className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-all border ${
                 isActive
-                  ? 'bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-violet-500/35 border-violet-300/60 font-bold'
+                  ? isLight
+                    ? 'bg-gradient-to-r from-blue-600 via-cyan-500 to-pink-500 text-white shadow-md shadow-sky-500/25 border-sky-300/80 font-bold'
+                    : 'bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-violet-500/35 border-violet-300/60 font-bold'
+                  : isLight
+                  ? 'bg-sky-100/80 text-[#172554] hover:text-[#0f172a] hover:bg-sky-200/85 border-[#a9ccff]/85 font-medium'
                   : 'bg-[#14183e]/80 text-violet-200 hover:text-white hover:bg-[#1f2457] border-violet-500/25 font-medium'
               }`}
             >
-              {IconComponent && <IconComponent className="w-3 h-3 shrink-0" />}
+              {IconComponent && (
+                <IconComponent
+                  className={`w-3 h-3 shrink-0 ${
+                    isActive ? 'text-white' : isLight ? 'text-sky-700' : 'text-violet-200'
+                  }`}
+                />
+              )}
               <span>{tab.label}</span>
               {tab.count > 0 && (
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                     isActive
-                      ? 'bg-black/35 text-white'
+                      ? isLight
+                        ? 'bg-black/25 text-white'
+                        : 'bg-black/35 text-white'
+                      : isLight
+                      ? 'bg-sky-200/90 text-[#172554] border border-sky-300/80'
                       : 'bg-violet-950/80 text-violet-300 border border-violet-500/30'
                   }`}
                 >
@@ -434,12 +504,20 @@ export default function NotificationDropdown({
       {/* Notifications scroll list */}
       <div className="mt-2.5 max-h-[min(440px,calc(100vh-180px))] overflow-y-auto space-y-2 pr-1.5 tc-scrollbar-y">
         {filteredNotifications.length === 0 ? (
-          <div className="text-center py-10 text-violet-300/70 space-y-1.5">
-            <Bell className="w-8 h-8 mx-auto opacity-50 mb-1 text-violet-400" />
-            <p className="text-xs font-semibold text-white">
+          <div className="text-center py-10 space-y-1.5">
+            <Bell
+              className={`w-8 h-8 mx-auto mb-1 ${
+                isLight ? 'text-sky-600/80' : 'text-violet-400 opacity-50'
+              }`}
+            />
+            <p className={`text-xs font-semibold ${isLight ? 'text-[#172554]' : 'text-white'}`}>
               {notifications.length === 0 ? 'No notifications yet' : 'No notifications in this view.'}
             </p>
-            <p className="text-[11px] text-violet-200/70 max-w-xs mx-auto">
+            <p
+              className={`text-[11px] max-w-xs mx-auto ${
+                isLight ? 'text-[#405477]' : 'text-violet-200/70'
+              }`}
+            >
               {activeCategory === 'unread'
                 ? "You're all caught up! No unread notifications."
                 : notifications.length === 0
@@ -453,28 +531,40 @@ export default function NotificationDropdown({
             const actor = notif.actor_id ? actorMap[notif.actor_id] : null
 
             // Badge styling per category (high-contrast liquid glass)
-            let badgeBg = 'bg-slate-500/20 text-slate-300 border-slate-400/30'
+            let badgeBg = isLight
+              ? 'bg-slate-200/90 text-slate-800 border-slate-300'
+              : 'bg-slate-500/20 text-slate-300 border-slate-400/30'
             let badgeLabel = 'System'
             let FallbackIcon = Bell
 
             if (cat === 'meeting') {
-              badgeBg = 'bg-purple-500/20 text-purple-300 border-purple-400/30'
+              badgeBg = isLight
+                ? 'bg-purple-100/95 text-purple-800 border-purple-300'
+                : 'bg-purple-500/20 text-purple-300 border-purple-400/30'
               badgeLabel = 'Meeting'
               FallbackIcon = Video
             } else if (cat === 'event') {
-              badgeBg = 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+              badgeBg = isLight
+                ? 'bg-amber-100/95 text-amber-900 border-amber-300'
+                : 'bg-amber-500/20 text-amber-300 border-amber-400/30'
               badgeLabel = notif.kind === 'event_reminder' ? 'Reminder' : 'Event'
               FallbackIcon = Calendar
             } else if (cat === 'group_chat') {
-              badgeBg = 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+              badgeBg = isLight
+                ? 'bg-emerald-100/95 text-emerald-800 border-emerald-300'
+                : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
               badgeLabel = 'Group Chat'
               FallbackIcon = MessagesSquare
             } else if (cat === 'private_chat') {
-              badgeBg = 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
+              badgeBg = isLight
+                ? 'bg-cyan-100/95 text-cyan-900 border-cyan-300'
+                : 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
               badgeLabel = 'Private DM'
               FallbackIcon = MessageSquare
             } else if (cat === 'team_update') {
-              badgeBg = 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30'
+              badgeBg = isLight
+                ? 'bg-indigo-100/95 text-indigo-800 border-indigo-300'
+                : 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30'
               badgeLabel = 'Team'
               FallbackIcon = UsersRound
             }
@@ -491,7 +581,11 @@ export default function NotificationDropdown({
                   }
                 }}
                 className={`group relative w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                  notif.is_read
+                  isLight
+                    ? notif.is_read
+                      ? 'bg-gradient-to-r from-[#d5e9ff]/65 via-[#e4ddff]/60 to-[#f6d5ed]/65 border-[#a9ccff]/70 text-[#172554] hover:from-[#d5e9ff]/85 hover:to-[#f6d5ed]/85 hover:border-sky-400/80'
+                      : 'bg-gradient-to-r from-[#b9dcff]/85 via-[#dcd5ff]/85 to-[#f6d5ed]/85 border-sky-400/80 text-[#172554] shadow-[0_6px_20px_rgba(37,99,235,0.14)] hover:border-cyan-500/80'
+                    : notif.is_read
                     ? 'bg-[#101438]/60 border-violet-500/20 text-slate-300 hover:bg-[#161a46]/80 hover:border-violet-400/35'
                     : 'bg-gradient-to-r from-[#221c54]/85 via-[#181d48]/90 to-[#101538]/90 border-violet-400/50 text-white shadow-[0_4px_20px_rgba(124,58,237,0.22)] hover:border-violet-300/70 hover:from-[#2a2266]/90'
                 }`}
@@ -509,12 +603,24 @@ export default function NotificationDropdown({
                       <img
                         src="/images/team-connect-logo.jpg"
                         alt="Team Connect"
-                        className="w-8 h-8 rounded-full object-cover border border-violet-400/40 shadow-sm bg-[#0e1232]"
+                        className={`w-8 h-8 rounded-full object-cover border shadow-sm ${
+                          isLight ? 'border-sky-400/60 bg-sky-100' : 'border-violet-400/40 bg-[#0e1232]'
+                        }`}
                       />
                     ) : (
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center border shadow-sm ${
-                          cat === 'meeting'
+                          isLight
+                            ? cat === 'meeting'
+                              ? 'bg-purple-100 border-purple-300 text-purple-700'
+                              : cat === 'event'
+                              ? 'bg-amber-100 border-amber-300 text-amber-800'
+                              : cat === 'group_chat'
+                              ? 'bg-emerald-100 border-emerald-300 text-emerald-700'
+                              : cat === 'private_chat'
+                              ? 'bg-cyan-100 border-cyan-300 text-cyan-800'
+                              : 'bg-indigo-100 border-indigo-300 text-indigo-700'
+                            : cat === 'meeting'
                             ? 'bg-purple-500/25 border-purple-400/40 text-purple-200'
                             : cat === 'event'
                             ? 'bg-amber-500/25 border-amber-400/40 text-amber-200'
@@ -531,8 +637,16 @@ export default function NotificationDropdown({
 
                     {/* Small category indicator dot/badge when actor avatar is displayed */}
                     {actor && (
-                      <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#0c1020] border border-violet-400/30 flex items-center justify-center shadow-xs">
-                        <FallbackIcon className="w-2.5 h-2.5 text-cyan-300" />
+                      <span
+                        className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border flex items-center justify-center shadow-xs ${
+                          isLight
+                            ? 'bg-[#e0f0ff] border-sky-400/60'
+                            : 'bg-[#0c1020] border-violet-400/30'
+                        }`}
+                      >
+                        <FallbackIcon
+                          className={`w-2.5 h-2.5 ${isLight ? 'text-sky-700' : 'text-cyan-300'}`}
+                        />
                       </span>
                     )}
                   </div>
@@ -545,20 +659,32 @@ export default function NotificationDropdown({
                       >
                         {badgeLabel}
                       </span>
-                      <span className="text-[10px] text-violet-300/70 tabular-nums">
+                      <span
+                        className={`text-[10px] tabular-nums ${
+                          isLight ? 'text-[#405477]' : 'text-violet-300/70'
+                        }`}
+                      >
                         {formatRelativeTime(notif.created_at)}
                       </span>
                     </div>
 
                     <p
                       className={`text-xs font-bold leading-tight truncate ${
-                        notif.is_read ? 'text-slate-200' : 'text-white'
+                        isLight
+                          ? 'text-[#172554]'
+                          : notif.is_read
+                          ? 'text-slate-200'
+                          : 'text-white'
                       }`}
                     >
                       {notif.title}
                     </p>
 
-                    <p className="text-[11px] line-clamp-2 mt-1 leading-relaxed text-slate-300">
+                    <p
+                      className={`text-[11px] line-clamp-2 mt-1 leading-relaxed ${
+                        isLight ? 'text-[#334669]' : 'text-slate-300'
+                      }`}
+                    >
                       {notif.body}
                     </p>
                   </div>
@@ -566,21 +692,35 @@ export default function NotificationDropdown({
                   {/* Unread dot */}
                   {!notif.is_read && (
                     <span
-                      className="absolute top-3 right-3 w-2.5 h-2.5 rounded-full shrink-0 bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.85)] animate-pulse"
+                      className={`absolute top-3 right-3 w-2.5 h-2.5 rounded-full shrink-0 animate-pulse ${
+                        isLight
+                          ? 'bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.7)]'
+                          : 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.85)]'
+                      }`}
                     />
                   )}
                 </div>
 
                 {/* Per-item action buttons */}
-                <div className="mt-2 pt-2 border-t border-violet-500/20 flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
+                <div
+                  className={`mt-2 pt-2 border-t flex items-center justify-end gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity ${
+                    isLight ? 'border-[#a9ccff]/60' : 'border-violet-500/20'
+                  }`}
+                >
                   {!notif.is_read && (
                     <button
                       type="button"
                       onClick={(e) => void handleMarkRead(e, notif.id)}
                       title="Mark as read"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-cyan-300 hover:text-white hover:bg-white/10 transition-colors"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                        isLight
+                          ? 'text-sky-700 hover:text-[#172554] hover:bg-sky-200/70'
+                          : 'text-cyan-300 hover:text-white hover:bg-white/10'
+                      }`}
                     >
-                      <Check className="w-3 h-3 text-emerald-400" />
+                      <Check
+                        className={`w-3 h-3 ${isLight ? 'text-emerald-600' : 'text-emerald-400'}`}
+                      />
                       <span>Mark read</span>
                     </button>
                   )}
@@ -590,7 +730,11 @@ export default function NotificationDropdown({
                     onClick={(e) => void handleDelete(e, notif.id)}
                     title="Delete notification"
                     disabled={deletingId === notif.id}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-rose-400 hover:text-rose-300 hover:bg-rose-500/15 transition-colors disabled:opacity-50"
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                      isLight
+                        ? 'text-rose-700 hover:text-rose-800 hover:bg-rose-200/60'
+                        : 'text-rose-400 hover:text-rose-300 hover:bg-rose-500/15'
+                    }`}
                   >
                     <Trash2 className="w-3 h-3" />
                     <span>Delete</span>

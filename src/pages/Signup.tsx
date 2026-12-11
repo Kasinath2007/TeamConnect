@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import {
   AlertCircle,
@@ -20,8 +20,8 @@ import { useAuth } from '../hooks/useAuth'
 import { fetchPublicAvailableTeams, fetchWorkspaceCapacity } from '../services/teamconnect'
 import { getDashboardPath } from '../types/auth'
 import type { PublicTeamOption, WorkspaceCapacityInfo } from '../types/database'
-import { Badge, BrandLogo, Button } from '../components/ui'
-import { SplitReveal } from '../components/animations'
+import { Badge, BrandLogo, Button, PasswordStrengthMeter } from '../components/ui'
+import AuroraBackground, { type AuroraSceneHandle } from '../components/auth/AuroraBackground'
 import { isValidGitHubUrl, isValidLinkedInUrl } from '../utils/validation'
 
 const MEMBER_ID_REGEX = /^TC[0-9]{3}$/
@@ -29,6 +29,7 @@ const MEMBER_ID_REGEX = /^TC[0-9]{3}$/
 export default function Signup() {
   const { user, role, loading, signUpMember } = useAuth()
   const navigate = useNavigate()
+  const auroraRef = useRef<AuroraSceneHandle | null>(null)
 
   const [memberId, setMemberId] = useState('')
   const [fullName, setFullName] = useState('')
@@ -83,6 +84,14 @@ export default function Signup() {
 
   if (!loading && user && role) {
     return <Navigate to={getDashboardPath(role)} replace />
+  }
+
+  function emitInputPulse(el: HTMLElement | null, hue?: 'cyan' | 'violet' | 'emerald' | 'orange') {
+    if (!el || !auroraRef.current || typeof window === 'undefined') return
+    const rect = el.getBoundingClientRect()
+    const xRatio = (rect.left + rect.width * (0.25 + Math.random() * 0.5)) / Math.max(window.innerWidth, 1)
+    const yRatio = rect.top / Math.max(window.innerHeight, 1)
+    auroraRef.current.emitPulse(xRatio, yRatio, hue)
   }
 
   function handleMemberIdChange(value: string) {
@@ -199,36 +208,35 @@ export default function Signup() {
   }
 
   return (
-    <div className="min-h-screen liquid-canvas relative overflow-hidden flex items-center justify-center p-4 sm:p-6 lg:p-10 text-white">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="liquid-orb absolute -top-24 -left-24 w-96 h-96 rounded-full bg-violet-600/35 blur-[110px]" />
-        <div className="liquid-orb absolute top-[20%] -right-24 w-96 h-96 rounded-full bg-pink-500/30 blur-[110px]" style={{ animationDelay: '-5s' }} />
-        <div className="liquid-orb absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-cyan-400/25 blur-[110px]" style={{ animationDelay: '-9s' }} />
-      </div>
+    <div className="min-h-[100dvh] w-full relative overflow-x-hidden overflow-y-auto flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 bg-[#020510] text-white">
+      <AuroraBackground ref={auroraRef} />
 
-      <div className="relative z-10 w-full max-w-2xl glass-surface rounded-[30px] p-6 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <BrandLogo variant="dark" maxSize={44} showTitle={false} />
-            <div>
-              <SplitReveal
-                as="h1"
-                className="text-xl sm:text-2xl font-bold text-white"
-                text="Member Registration"
-              />
-              <p className="text-sm text-slate-200">
-                Choose your Member ID (e.g., TC001) and create your profile
-              </p>
+      <div className="my-auto relative z-10 w-full max-w-2xl">
+        <div
+          aria-hidden="true"
+          className="aurora-card-aura pointer-events-none absolute -inset-5 rounded-[36px]"
+        />
+        <div className="relative aurora-glass-card rounded-[24px] p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <BrandLogo variant="dark" maxSize={46} showTitle={false} />
+              <div>
+                <h1 className="aurora-heading-glow text-xl sm:text-2xl font-bold tracking-tight text-white">
+                  Member Registration
+                </h1>
+                <p className="text-xs sm:text-sm text-cyan-200 mt-0.5">
+                  Choose your Member ID (e.g., TC001) and create your profile
+                </p>
+              </div>
             </div>
+            <Link
+              to="/login"
+              className="tc-nav-pressable inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/25 bg-white/[0.08] hover:bg-white/[0.16] text-xs sm:text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              Back to Login
+            </Link>
           </div>
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 text-sm font-medium text-white transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Login
-          </Link>
-        </div>
 
         {registered ? (
           <div className="py-6 space-y-5 text-center">
@@ -290,11 +298,15 @@ export default function Signup() {
                 </p>
               </div>
             ) : workspaceCapacity ? (
-              <div className="flex items-center justify-between text-xs text-slate-300 bg-white/10 border border-white/20 rounded-xl px-3.5 py-2">
+              <div className="flex items-center justify-between text-xs text-slate-200 bg-white/[0.08] border border-white/18 rounded-xl px-3.5 py-2">
                 <span>
-                  Workspace Capacity: <strong className="text-cyan-300">{workspaceCapacity.approved_members}/20</strong> members
+                  Workspace Capacity:{' '}
+                  <strong className="text-cyan-300">
+                    {workspaceCapacity.approved_members}/20
+                  </strong>{' '}
+                  members
                 </span>
-                <span className="text-emerald-300 font-medium">
+                <span className="font-medium text-emerald-300">
                   {workspaceCapacity.available_workspace_spaces} spot(s) remaining
                 </span>
               </div>
@@ -311,196 +323,202 @@ export default function Signup() {
             )}
 
             <div>
-              <label htmlFor="customMemberId" className="block text-sm font-medium text-slate-100 mb-1.5">
-                Choose Your Member ID *
-              </label>
-              <div className="relative">
-                <IdCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+              <div className={`aurora-float-field ${memberId.trim().length > 0 ? 'is-filled' : ''}`}>
+                <IdCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
                 <input
                   id="customMemberId"
                   type="text"
                   required
                   value={memberId}
-                  onChange={(e) => handleMemberIdChange(e.target.value)}
-                  placeholder="TC001"
-                  className="input-field pl-10 uppercase"
+                  onChange={(e) => {
+                    handleMemberIdChange(e.target.value)
+                    emitInputPulse(e.currentTarget, 'cyan')
+                  }}
+                  placeholder=" "
+                  className="aurora-input pl-10 pr-4 font-mono uppercase text-sm"
                   disabled={submitting}
                 />
+                <label htmlFor="customMemberId" className="aurora-float-label">
+                  Member ID (e.g. TC001) *
+                </label>
               </div>
-              <p className="text-xs text-slate-200 mt-1">
+              <p className="text-xs text-slate-300 mt-1">
                 Must be <strong className="text-white">TC</strong> followed by exactly 3 digits (e.g., TC001, TC002, TC003). Cannot be changed by members after registration.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="fullName" className="block text-sm font-medium text-slate-100 mb-1.5">
+              <div className={`aurora-float-field ${fullName.trim().length > 0 ? 'is-filled' : ''}`}>
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
+                <input
+                  id="fullName"
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => {
+                    setFullName(e.target.value)
+                    emitInputPulse(e.currentTarget, 'cyan')
+                  }}
+                  placeholder=" "
+                  className="aurora-input pl-10 pr-4 text-sm"
+                  disabled={submitting}
+                />
+                <label htmlFor="fullName" className="aurora-float-label">
                   Full Name *
                 </label>
-                <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
-                  <input
-                    id="fullName"
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Alex Morgan"
-                    className="input-field pl-10"
-                    disabled={submitting}
-                  />
-                </div>
               </div>
 
-              <div>
-                <label htmlFor="signupEmail" className="block text-sm font-medium text-slate-100 mb-1.5">
+              <div className={`aurora-float-field ${email.trim().length > 0 ? 'is-filled' : ''}`}>
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
+                <input
+                  id="signupEmail"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    emitInputPulse(e.currentTarget, 'emerald')
+                  }}
+                  placeholder=" "
+                  className="aurora-input pl-10 pr-4 text-sm"
+                  disabled={submitting}
+                />
+                <label htmlFor="signupEmail" className="aurora-float-label">
                   Email Address *
                 </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
-                  <input
-                    id="signupEmail"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="alex@company.com"
-                    className="input-field pl-10"
-                    disabled={submitting}
-                  />
-                </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="signupPassword" className="block text-sm font-medium text-slate-100 mb-1.5">
-                  Password *
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                <div className={`aurora-float-field ${password.length > 0 ? 'is-filled' : ''}`}>
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
                   <input
                     id="signupPassword"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min. 6 characters"
-                    className="input-field pl-10 pr-11"
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      emitInputPulse(e.currentTarget, 'violet')
+                      auroraRef.current?.triggerPasswordFlood()
+                    }}
+                    placeholder=" "
+                    className="aurora-input pl-10 pr-11 text-sm"
                     disabled={submitting}
                   />
+                  <label htmlFor="signupPassword" className="aurora-float-label">
+                    Password (min. 6 chars) *
+                  </label>
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-200 hover:text-white hover:bg-white/15"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-200 hover:text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                <PasswordStrengthMeter password={password} forceDark />
               </div>
 
               <div>
-                <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-100 mb-1.5">
-                  Confirm Password *
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
+                <div className={`aurora-float-field ${confirmPassword.length > 0 ? 'is-filled' : ''}`}>
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
                   <input
                     id="confirmPassword"
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter password"
-                    className="input-field pl-10"
+                    placeholder=" "
+                    className="aurora-input pl-10 pr-4 text-sm"
                     disabled={submitting}
                   />
+                  <label htmlFor="confirmPassword" className="aurora-float-label">
+                    Confirm Password *
+                  </label>
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="department" className="block text-sm font-medium text-slate-100 mb-1.5">
+              <div className={`aurora-float-field ${department.trim().length > 0 ? 'is-filled' : ''}`}>
+                <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
+                <input
+                  id="department"
+                  type="text"
+                  required
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder=" "
+                  className="aurora-input pl-10 pr-4 text-sm"
+                  disabled={submitting}
+                />
+                <label htmlFor="department" className="aurora-float-label">
                   Department *
                 </label>
-                <div className="relative">
-                  <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
-                  <input
-                    id="department"
-                    type="text"
-                    required
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    placeholder="Engineering"
-                    className="input-field pl-10"
-                    disabled={submitting}
-                  />
-                </div>
               </div>
 
-              <div>
-                <label htmlFor="jobTitle" className="block text-sm font-medium text-slate-100 mb-1.5">
+              <div className={`aurora-float-field ${jobTitle.trim().length > 0 ? 'is-filled' : ''}`}>
+                <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
+                <input
+                  id="jobTitle"
+                  type="text"
+                  required
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  placeholder=" "
+                  className="aurora-input pl-10 pr-4 text-sm"
+                  disabled={submitting}
+                />
+                <label htmlFor="jobTitle" className="aurora-float-label">
                   Job Title *
                 </label>
-                <div className="relative">
-                  <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200" />
-                  <input
-                    id="jobTitle"
-                    type="text"
-                    required
-                    value={jobTitle}
-                    onChange={(e) => setJobTitle(e.target.value)}
-                    placeholder="Frontend Developer"
-                    className="input-field pl-10"
-                    disabled={submitting}
-                  />
-                </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="githubUrl" className="block text-sm font-medium text-slate-100 mb-1.5">
-                  GitHub Profile URL *
-                </label>
+              <div className={`aurora-float-field ${githubUrl.trim().length > 0 ? 'is-filled' : ''}`}>
                 <input
                   id="githubUrl"
                   type="url"
                   required
                   value={githubUrl}
                   onChange={(e) => setGithubUrl(e.target.value)}
-                  placeholder="https://github.com/username"
-                  className="input-field"
+                  placeholder=" "
+                  className="aurora-input px-4 text-sm"
                   disabled={submitting}
                 />
+                <label htmlFor="githubUrl" className="aurora-float-label aurora-float-label--no-icon">
+                  GitHub Profile URL *
+                </label>
               </div>
 
-              <div>
-                <label htmlFor="linkedinUrl" className="block text-sm font-medium text-slate-100 mb-1.5">
-                  LinkedIn Profile URL *
-                </label>
+              <div className={`aurora-float-field ${linkedinUrl.trim().length > 0 ? 'is-filled' : ''}`}>
                 <input
                   id="linkedinUrl"
                   type="url"
                   required
                   value={linkedinUrl}
                   onChange={(e) => setLinkedinUrl(e.target.value)}
-                  placeholder="https://www.linkedin.com/in/username"
-                  className="input-field"
+                  placeholder=" "
+                  className="aurora-input px-4 text-sm"
                   disabled={submitting}
                 />
+                <label htmlFor="linkedinUrl" className="aurora-float-label aurora-float-label--no-icon">
+                  LinkedIn Profile URL *
+                </label>
               </div>
             </div>
 
             {/* Optional Team Selection */}
-            <div className="glass-subcard p-4 space-y-3">
+            <div className="rounded-2xl border border-white/15 bg-[#060d22]/60 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <UsersRound className="w-4 h-4 text-cyan-200" />
                   <span className="text-sm font-semibold text-white">
-                    Select Team <span className="font-normal text-slate-200">(Optional)</span>
+                    Select Team <span className="font-normal text-slate-300">(Optional)</span>
                   </span>
                 </div>
                 {selectedTeamId && (
@@ -534,8 +552,8 @@ export default function Signup() {
                           team.is_full
                             ? 'bg-white/[0.04] border-white/15 opacity-60 cursor-not-allowed'
                             : isSelected
-                              ? 'glass-active-lens cursor-pointer'
-                              : 'bg-white/10 border-white/20 hover:bg-white/18 cursor-pointer'
+                              ? 'bg-cyan-500/20 border-cyan-300/65 shadow-[0_0_20px_-6px_rgba(34,211,238,0.4)] cursor-pointer'
+                              : 'bg-white/[0.06] border-white/18 hover:bg-white/[0.12] cursor-pointer'
                         }`}
                       >
                         <input
@@ -545,7 +563,7 @@ export default function Signup() {
                           checked={isSelected}
                           disabled={team.is_full || submitting}
                           onChange={() => setSelectedTeamId(team.id)}
-                          className="mt-1 accent-violet-400"
+                          className="mt-1 accent-cyan-400"
                         />
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center justify-between gap-2">
@@ -580,49 +598,49 @@ export default function Signup() {
                   })}
                 </div>
               )}
-              <p className="text-[11px] text-slate-200">
+              <p className="text-[11px] text-slate-300">
                 If you skip team selection now, you can join an available team later from your Member Dashboard.
               </p>
             </div>
 
-            <div>
-              <label htmlFor="skills" className="block text-sm font-medium text-slate-100 mb-1.5">
-                Skills <span className="text-slate-300 font-normal">(comma-separated)</span>
-              </label>
+            <div className={`aurora-float-field ${skillsInput.trim().length > 0 ? 'is-filled' : ''}`}>
               <input
                 id="skills"
                 type="text"
                 value={skillsInput}
                 onChange={(e) => setSkillsInput(e.target.value)}
-                placeholder="React, TypeScript, UI Design"
-                className="input-field"
+                placeholder=" "
+                className="aurora-input px-4 text-sm"
                 disabled={submitting}
               />
+              <label htmlFor="skills" className="aurora-float-label aurora-float-label--no-icon">
+                Skills (comma-separated)
+              </label>
             </div>
 
-            <div>
-              <label htmlFor="bio" className="block text-sm font-medium text-slate-100 mb-1.5">
-                Biography
-              </label>
+            <div className={`aurora-float-field ${bio.trim().length > 0 ? 'is-filled' : ''}`}>
               <textarea
                 id="bio"
                 rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Share a short overview of your background and interests..."
-                className="input-field resize-none"
+                placeholder=" "
+                className="aurora-input px-4 pb-2.5 text-sm resize-none"
                 disabled={submitting}
               />
+              <label htmlFor="bio" className="aurora-float-label aurora-float-label--textarea">
+                Biography
+              </label>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/15 space-y-2">
+            <div className="p-3.5 rounded-2xl border border-white/15 bg-white/[0.06] space-y-2">
               <label className="flex items-start gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={whatsappOptIn}
                   onChange={(e) => setWhatsappOptIn(e.target.checked)}
                   disabled={submitting}
-                  className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10 text-cyan-500 focus:ring-cyan-400 focus:ring-offset-0 cursor-pointer"
+                  className="mt-1 h-4 w-4 rounded border-white/25 bg-white/10 text-cyan-400 focus:ring-cyan-400 focus:ring-offset-0 cursor-pointer"
                 />
                 <div className="space-y-0.5">
                   <span className="text-sm font-medium text-slate-100">
@@ -639,23 +657,47 @@ export default function Signup() {
               <p className="text-xs text-slate-200">
                 New registrations receive the Member role and are approved automatically.
               </p>
-              <Button
+              <button
                 type="submit"
-                className="w-full sm:w-auto"
                 disabled={submitting || Boolean(workspaceCapacity?.is_workspace_full)}
-                loading={submitting}
-                loadingText="Creating account..."
-                success={signupSuccess}
-                successText="Account Created!"
-                icon={!submitting && !signupSuccess ? <UserPlus className="w-4 h-4" /> : undefined}
+                aria-busy={submitting}
+                className={`tc-liquid-btn relative overflow-hidden w-full sm:w-auto min-h-[44px] py-2.5 px-6 rounded-full text-sm font-semibold text-white inline-flex items-center justify-center gap-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050b1d] disabled:opacity-60 disabled:cursor-not-allowed ${
+                  signupSuccess
+                    ? 'bg-[linear-gradient(125deg,#10b981_0%,#059669_100%)] border border-emerald-200/50 shadow-[0_10px_24px_-6px_rgba(16,185,129,0.55)]'
+                    : 'aurora-submit-btn'
+                }`}
               >
-                {workspaceCapacity?.is_workspace_full
-                  ? 'Workspace Full (20/20)'
-                  : 'Create Member Account'}
-              </Button>
+                {submitting && (
+                  <span
+                    aria-hidden="true"
+                    className="aurora-submit-sweep pointer-events-none absolute inset-y-0 w-1/2 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.28),transparent)]"
+                  />
+                )}
+                {signupSuccess ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Account Created!</span>
+                  </>
+                ) : submitting ? (
+                  <>
+                    <span aria-hidden="true" className="aurora-loader-ring w-4 h-4 rounded-full shrink-0" />
+                    <span>Creating account...</span>
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="w-4 h-4 shrink-0" />
+                    <span>
+                      {workspaceCapacity?.is_workspace_full
+                        ? 'Workspace Full (20/20)'
+                        : 'Create Member Account'}
+                    </span>
+                  </>
+                )}
+              </button>
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   )

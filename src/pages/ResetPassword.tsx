@@ -11,7 +11,7 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react'
-import { Button } from '../components/ui'
+import { Button, PasswordStrengthMeter } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { getDashboardPath } from '../types/auth'
@@ -358,6 +358,7 @@ export default function ResetPassword() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              <PasswordStrengthMeter password={password} />
             </div>
 
             <div>

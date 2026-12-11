@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import gsap from 'gsap'
 import {
   AlertCircle,
   BadgeCheck,
@@ -18,7 +19,7 @@ import { useAuth } from '../hooks/useAuth'
 import { fetchLoginAppearance } from '../services/teamconnect'
 import { getDashboardPath } from '../types/auth'
 import { BrandLogo, Button, LoginDisplayPhotoFrame, Modal } from '../components/ui'
-import AuroraBackground from '../components/auth/AuroraBackground'
+import AuroraBackground, { type AuroraSceneHandle } from '../components/auth/AuroraBackground'
 
 type LoginTab = 'member' | 'admin'
 
@@ -39,6 +40,7 @@ export default function Login() {
     role,
     loading,
     roleError,
+    refreshProfile,
     signInAdmin,
     signInMember,
     requestPasswordReset,
@@ -63,6 +65,25 @@ export default function Login() {
   const [resetSubmitting, setResetSubmitting] = useState(false)
   const [resetError, setResetError] = useState<string | null>(null)
   const [resetSent, setResetSent] = useState(false)
+  const auroraRef = useRef<AuroraSceneHandle | null>(null)
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const msgRef = useRef<HTMLDivElement | null>(null)
+  const stormTimerRef = useRef<number | null>(null)
+
+  function emitInputPulse(el: HTMLInputElement | null, hue?: 'cyan' | 'violet' | 'emerald' | 'orange') {
+    if (!el || !auroraRef.current || typeof window === 'undefined') return
+    const rect = el.getBoundingClientRect()
+    const xRatio = (rect.left + rect.width * (0.25 + Math.random() * 0.5)) / Math.max(window.innerWidth, 1)
+    const yRatio = rect.top / Math.max(window.innerHeight, 1)
+    auroraRef.current.emitPulse(xRatio, yRatio, hue)
+  }
+
+  function handleInputFocus(el: HTMLInputElement | null) {
+    if (!el || !auroraRef.current || typeof window === 'undefined') return
+    const rect = el.getBoundingClientRect()
+    const xRatio = (rect.left + rect.width * 0.5) / Math.max(window.innerWidth, 1)
+    auroraRef.current.setFocusGlow(true, xRatio)
+  }
 
   useEffect(() => {
     void fetchLoginAppearance().then((setting) => {
@@ -95,6 +116,48 @@ export default function Login() {
     }
   }, [navigate])
 
+  useEffect(() => {
+    const card = cardRef.current
+    if (!card || typeof window === 'undefined') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        card,
+        { opacity: 0, scaleX: 0.86, scaleY: 0.36, y: 16 },
+        {
+          opacity: 1,
+          scaleX: 1,
+          scaleY: 1,
+          y: 0,
+          duration: 0.9,
+          ease: 'power3.out',
+          clearProps: 'transform',
+        },
+      )
+      gsap.fromTo(
+        '.aurora-stagger',
+        { opacity: 0, y: 10 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.52,
+          stagger: 0.08,
+          delay: 0.16,
+          ease: 'power2.out',
+          clearProps: 'transform',
+        },
+      )
+    }, cardRef)
+
+    return () => {
+      ctx.revert()
+      if (stormTimerRef.current !== null) {
+        window.clearTimeout(stormTimerRef.current)
+      }
+    }
+  }, [])
+
   if (!loading && user && role && !loginSuccess) {
     const fromPath = (location.state as { from?: { pathname?: string; search?: string } })?.from
     const destination = fromPath?.pathname
@@ -110,6 +173,73 @@ export default function Login() {
     setPassword('')
   }
 
+  function triggerErrorFeedback(message: string) {
+    setFormError(message)
+    const card = cardRef.current
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (card) {
+      card.classList.add('is-storm')
+      if (stormTimerRef.current !== null) {
+        window.clearTimeout(stormTimerRef.current)
+      }
+      stormTimerRef.current = window.setTimeout(() => {
+        card.classList.remove('is-storm')
+      }, 900)
+      auroraRef.current?.triggerErrorStorm(card.getBoundingClientRect())
+
+      if (!reduced) {
+        gsap.fromTo(
+          card,
+          { x: 0 },
+          {
+            duration: 0.4,
+            ease: 'none',
+            keyframes: [{ x: -6 }, { x: 6 }, { x: -4 }, { x: 4 }, { x: 0 }],
+            clearProps: 'transform',
+          },
+        )
+      }
+    } else {
+      auroraRef.current?.triggerErrorStorm()
+    }
+
+    if (!reduced) {
+      window.requestAnimationFrame(() => {
+        if (msgRef.current) {
+          gsap.fromTo(
+            msgRef.current,
+            { opacity: 0, y: -4 },
+            { opacity: 1, y: 0, duration: 0.25, ease: 'power2.out' },
+          )
+        }
+      })
+    }
+  }
+
+  function completeLoginTransition(destination: string) {
+    setLoginSuccess(true)
+    const card = cardRef.current
+    auroraRef.current?.triggerSuccessBurst(card?.getBoundingClientRect())
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced || !card) {
+      navigate(destination, { replace: true })
+      return
+    }
+    gsap.to(card, {
+      opacity: 0,
+      scale: 0.92,
+      y: -12,
+      duration: 0.36,
+      ease: 'power2.in',
+      onComplete: () => navigate(destination, { replace: true }),
+    })
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting || loginSuccess) return
@@ -118,52 +248,54 @@ export default function Login() {
     if (activeTab === 'admin') {
       const trimmedEmail = email.trim()
       if (!trimmedEmail || !password) {
-        setFormError('Please enter both your administrator email and password.')
+        triggerErrorFeedback('Please enter both your administrator email and password.')
         return
       }
 
       setSubmitting(true)
+      auroraRef.current?.setSubmitSurge(true)
       const result = await signInAdmin(trimmedEmail, password)
       setSubmitting(false)
+      auroraRef.current?.setSubmitSurge(false)
 
       if (result.error) {
-        setFormError(result.error)
+        triggerErrorFeedback(result.error)
         return
       }
 
       if (result.role) {
-        setLoginSuccess(true)
         const fromPath = (location.state as { from?: { pathname?: string; search?: string } })?.from
         const destination = fromPath?.pathname
           ? `${fromPath.pathname}${fromPath.search || ''}`
           : getDashboardPath(result.role)
-        navigate(destination, { replace: true })
+        completeLoginTransition(destination)
       }
       return
     }
 
     const normalizedMemberId = memberId.trim().toUpperCase()
     if (!normalizedMemberId || !password) {
-      setFormError('Please enter both your Member ID and password.')
+      triggerErrorFeedback('Please enter both your Member ID and password.')
       return
     }
 
     setSubmitting(true)
+    auroraRef.current?.setSubmitSurge(true)
     const result = await signInMember(normalizedMemberId, password)
     setSubmitting(false)
+    auroraRef.current?.setSubmitSurge(false)
 
     if (result.error) {
-      setFormError(result.error)
+      triggerErrorFeedback(result.error)
       return
     }
 
     if (result.role) {
-      setLoginSuccess(true)
       const fromPath = (location.state as { from?: { pathname?: string; search?: string } })?.from
       const destination = fromPath?.pathname
         ? `${fromPath.pathname}${fromPath.search || ''}`
         : getDashboardPath(result.role)
-      navigate(destination, { replace: true })
+      completeLoginTransition(destination)
     }
   }
 
@@ -191,52 +323,69 @@ export default function Login() {
 
   const activeError = formError ?? roleError
 
-  return (
-    <div className="min-h-screen relative overflow-hidden flex items-center justify-center px-4 py-8 sm:px-6 sm:py-12 text-white">
-      <AuroraBackground />
+  function handleCardPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const card = cardRef.current
+    if (!card) return
+    const rect = card.getBoundingClientRect()
+    const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 100))
+    const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 100))
+    card.style.setProperty('--lx', `${xPct.toFixed(1)}%`)
+    card.style.setProperty('--ly', `${yPct.toFixed(1)}%`)
+  }
 
-      <main className="relative z-10 w-full max-w-[27.5rem]">
-        <div className="aurora-glass-card rounded-[28px] p-6 sm:p-8">
-          {/* Logo & Animated Welcome Header */}
-          <div className="flex flex-col items-center text-center mb-6">
-            <div className="mb-4">
+  function handleCardPointerLeave() {
+    const card = cardRef.current
+    if (!card) return
+    card.style.setProperty('--lx', '50%')
+    card.style.setProperty('--ly', '22%')
+  }
+
+  return (
+    <div className="min-h-[100dvh] w-full relative overflow-x-hidden overflow-y-auto flex flex-col items-center justify-center px-4 py-3 sm:px-6 sm:py-3 bg-[#020510] text-white">
+      <AuroraBackground ref={auroraRef} />
+
+      <main className="relative z-10 w-full max-w-[24.5rem] my-auto">
+        {/* Ambient Aurora Reflection Halo around Glass Card */}
+        <div
+          aria-hidden="true"
+          className="aurora-card-aura pointer-events-none absolute -inset-5 rounded-[36px]"
+        />
+        <div
+          ref={cardRef}
+          onPointerMove={handleCardPointerMove}
+          onPointerLeave={handleCardPointerLeave}
+          className="relative aurora-glass-card rounded-[24px] p-3.5 sm:p-4"
+        >
+          {/* Centered TeamConnect Logo, Brand Name, Welcome Header & Optional Login Display Photo */}
+          <div className="flex flex-col items-center text-center mb-2.5">
+            <div className="flex justify-center mb-1.5">
               <BrandLogo
                 variant="dark"
-                maxSize={52}
-                titleClassName="text-lg font-semibold tracking-tight text-white"
+                layout="stacked"
+                sizeOverride={50}
+                logoClassName="w-11 h-11 sm:w-[50px] sm:h-[50px]"
+                titleClassName="text-base sm:text-lg font-bold tracking-tight text-white"
               />
             </div>
 
-            <p
-              aria-label={WELCOME_TEXT}
-              className="text-xs sm:text-sm font-medium text-cyan-200/95 tracking-wide mb-1.5"
-            >
-              {WELCOME_TEXT.split('').map((char, idx) => (
-                <span
-                  key={`${char}-${idx}`}
-                  aria-hidden="true"
-                  className="aurora-char-enter"
-                  style={{ animationDelay: `${0.06 + idx * 0.018}s` }}
-                >
-                  {char === ' ' ? '\u00A0' : char}
-                </span>
-              ))}
+            <p className="text-xs font-medium text-cyan-200 tracking-wide mb-0.5">
+              {WELCOME_TEXT}
             </p>
 
-            <h1 className="aurora-heading-enter aurora-heading-glow text-2xl sm:text-[1.75rem] font-semibold tracking-tight leading-tight text-white">
+            <h1 className="aurora-heading-glow text-lg sm:text-xl font-semibold tracking-tight leading-tight text-white">
               Sign in to your workspace
             </h1>
-          </div>
 
-          {displayImageUrl && (
-            <div className="mb-5 aurora-field-enter" style={{ animationDelay: '0.12s' }}>
-              <LoginDisplayPhotoFrame
-                src={displayImageUrl}
-                alt="Team Connect workspace showcase"
-                compact
-              />
-            </div>
-          )}
+            {displayImageUrl && (
+              <div className="mt-2 mx-auto w-full max-w-[176px]">
+                <LoginDisplayPhotoFrame
+                  src={displayImageUrl}
+                  alt="Team Connect workspace highlight"
+                  compact
+                />
+              </div>
+            )}
+          </div>
 
           {locationState?.registeredMemberId && (
             <div
@@ -272,8 +421,7 @@ export default function Login() {
           <div
             role="tablist"
             aria-label="Login role selector"
-            className="aurora-field-enter relative grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-white/[0.08] border border-white/15 mb-5"
-            style={{ animationDelay: '0.12s' }}
+            className="relative grid grid-cols-2 gap-1.5 p-1 rounded-full bg-white/[0.08] border border-white/15 mb-3"
           >
             <span
               aria-hidden="true"
@@ -335,8 +483,9 @@ export default function Login() {
 
           {activeError && (
             <div
+              ref={msgRef}
               role="alert"
-              className="mb-5 p-3.5 rounded-2xl bg-rose-500/20 border border-rose-300/45 flex items-start gap-2.5 text-sm text-rose-100"
+              className="aurora-msg mb-5 p-3.5 rounded-2xl bg-rose-500/20 border border-rose-300/45 flex items-start gap-2.5 text-sm text-rose-100"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-200" />
               <span>{activeError}</span>
@@ -349,32 +498,36 @@ export default function Login() {
               <p className="text-sm text-slate-200">Checking your session...</p>
             </div>
           ) : user && !role ? (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <p className="text-sm text-slate-200">
-                Signed in as <span className="font-semibold text-white">{user.email}</span>, but no
-                workspace role was found.
+                Signed in as <span className="font-semibold text-white">{user.email}</span>.{' '}
+                {roleError ?? 'Unable to resolve your workspace role.'}
               </p>
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                icon={<LogOut className="w-4 h-4" />}
-                onClick={() => void signOut()}
-              >
-                Sign out and switch account
-              </Button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="w-full"
+                  onClick={() => void refreshProfile()}
+                >
+                  Retry Role Check
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  icon={<LogOut className="w-4 h-4" />}
+                  onClick={() => void signOut()}
+                >
+                  Sign out
+                </Button>
+              </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form onSubmit={handleSubmit} className="space-y-3.5 pt-1" noValidate>
               {activeTab === 'member' ? (
-                <div className="aurora-field-enter" style={{ animationDelay: '0.18s' }}>
-                  <label
-                    htmlFor="memberId"
-                    className="block text-sm font-medium text-slate-100 mb-1.5"
-                  >
-                    Member ID
-                  </label>
-                  <div className="relative">
+                <div className="aurora-stagger">
+                  <div className={`aurora-float-field ${memberId.trim().length > 0 ? 'is-filled' : ''}`}>
                     <IdCard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
                     <input
                       id="memberId"
@@ -382,22 +535,24 @@ export default function Login() {
                       autoComplete="username"
                       required
                       value={memberId}
-                      onChange={(e) => setMemberId(e.target.value.toUpperCase())}
-                      placeholder="TC001"
+                      onFocus={(e) => handleInputFocus(e.currentTarget)}
+                      onBlur={() => auroraRef.current?.setFocusGlow(false)}
+                      onChange={(e) => {
+                        setMemberId(e.target.value.toUpperCase())
+                        emitInputPulse(e.currentTarget, 'cyan')
+                      }}
+                      placeholder=" "
                       className="aurora-input py-2.5 pl-10 pr-4 font-mono uppercase text-sm"
                       disabled={submitting || loginSuccess}
                     />
+                    <label htmlFor="memberId" className="aurora-float-label">
+                      Member ID (e.g. TC001)
+                    </label>
                   </div>
                 </div>
               ) : (
-                <div className="aurora-field-enter" style={{ animationDelay: '0.18s' }}>
-                  <label
-                    htmlFor="email"
-                    className="block text-sm font-medium text-slate-100 mb-1.5"
-                  >
-                    Administrator Email
-                  </label>
-                  <div className="relative">
+                <div className="aurora-stagger">
+                  <div className={`aurora-float-field ${email.trim().length > 0 ? 'is-filled' : ''}`}>
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
                     <input
                       id="email"
@@ -405,23 +560,56 @@ export default function Login() {
                       autoComplete="email"
                       required
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@company.com"
+                      onFocus={(e) => handleInputFocus(e.currentTarget)}
+                      onBlur={() => auroraRef.current?.setFocusGlow(false)}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        emitInputPulse(e.currentTarget, 'emerald')
+                      }}
+                      placeholder=" "
                       className="aurora-input py-2.5 pl-10 pr-4 text-sm"
                       disabled={submitting || loginSuccess}
                     />
+                    <label htmlFor="email" className="aurora-float-label">
+                      Administrator Email
+                    </label>
                   </div>
                 </div>
               )}
 
-              <div className="aurora-field-enter" style={{ animationDelay: '0.26s' }}>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="password"
-                    className="block text-sm font-medium text-slate-100"
-                  >
+              <div className="aurora-stagger space-y-1.5">
+                <div className={`aurora-float-field ${password.length > 0 ? 'is-filled' : ''}`}>
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onFocus={(e) => handleInputFocus(e.currentTarget)}
+                    onBlur={() => auroraRef.current?.setFocusGlow(false)}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      emitInputPulse(e.currentTarget, 'violet')
+                      auroraRef.current?.triggerPasswordFlood()
+                    }}
+                    placeholder=" "
+                    className="aurora-input py-2.5 pl-10 pr-11 text-sm"
+                    disabled={submitting || loginSuccess}
+                  />
+                  <label htmlFor="password" className="aurora-float-label">
                     Password
                   </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-200 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <div className="flex justify-end px-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -434,37 +622,17 @@ export default function Login() {
                     Forgot password?
                   </button>
                 </div>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-200 pointer-events-none" />
-                  <input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className="aurora-input py-2.5 pl-10 pr-11 text-sm"
-                    disabled={submitting || loginSuccess}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-slate-200 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
               </div>
 
               {/* Aurora Sign In Button with Live Auth Loading & Success States */}
-              <div className="aurora-field-enter pt-1" style={{ animationDelay: '0.34s' }}>
+              <div className="aurora-stagger pt-1">
                 <button
                   type="submit"
                   disabled={submitting || loginSuccess}
                   aria-busy={submitting}
-                  className={`relative overflow-hidden w-full min-h-[44px] py-2.5 px-5 rounded-full text-sm font-semibold text-white inline-flex items-center justify-center gap-2.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050b1d] disabled:cursor-not-allowed ${
+                  onMouseEnter={() => auroraRef.current?.setHoverBoost(true)}
+                  onMouseLeave={() => auroraRef.current?.setHoverBoost(false)}
+                  className={`tc-liquid-btn relative overflow-hidden w-full min-h-[44px] py-2.5 px-5 rounded-full text-sm font-semibold text-white inline-flex items-center justify-center gap-2.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050b1d] disabled:cursor-not-allowed ${
                     loginSuccess
                       ? 'bg-[linear-gradient(125deg,#10b981_0%,#059669_100%)] border border-emerald-200/50 shadow-[0_10px_24px_-6px_rgba(16,185,129,0.55)]'
                       : 'aurora-submit-btn disabled:opacity-80'
@@ -501,21 +669,18 @@ export default function Login() {
           )}
 
           {/* Sign up prompt */}
-          <div
-            className="aurora-field-enter mt-6 pt-5 border-t border-white/15 text-center space-y-2.5"
-            style={{ animationDelay: '0.4s' }}
-          >
-            <p className="text-xs sm:text-sm text-slate-200">New team member?</p>
+          <div className="mt-3 pt-2.5 border-t border-white/15 text-center space-y-1.5">
+            <p className="text-xs text-slate-200">New team member?</p>
             <Link
               to="/signup"
-              className="tc-nav-pressable inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 sm:px-5 rounded-full border border-white/25 bg-white/[0.08] hover:bg-white/[0.16] text-xs sm:text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              className="tc-nav-pressable inline-flex items-center justify-center gap-2 w-full py-2 px-4 sm:px-5 rounded-full border border-white/25 bg-white/[0.08] hover:bg-white/[0.16] text-xs sm:text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
             >
               <UserPlus className="w-4 h-4 shrink-0" />
               Sign Up for Member Account
             </Link>
           </div>
 
-          <p className="mt-5 text-center text-[11px] text-slate-300/85 inline-flex items-center justify-center gap-1.5 w-full">
+          <p className="mt-2.5 text-center text-[11px] text-slate-300/85 inline-flex items-center justify-center gap-1.5 w-full">
             <ShieldCheck className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
             Protected by Supabase Authentication &amp; Row-Level Security
           </p>

@@ -6,10 +6,13 @@ import PrivateChatPanel from '../components/chat/PrivateChatPanel'
 import ChatBackupModal from '../components/chat/ChatBackupModal'
 import { Button } from '../components/ui'
 import { useNotifications } from '../hooks/useNotifications'
+import { useTheme } from '../hooks/useTheme'
 
 export default function GroupChat() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { unreadPrivateCount } = useNotifications()
+  const { theme } = useTheme()
+  const isLight = theme === 'light'
   const [backupModalOpen, setBackupModalOpen] = useState(false)
 
   const activeTab = searchParams.get('tab') === 'dm' || searchParams.has('dm') || searchParams.has('partner') ? 'dm' : 'group'
@@ -40,13 +43,21 @@ export default function GroupChat() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-auto">
-          <div className="inline-flex rounded-xl p-1 bg-white/10 border border-white/20">
+          <div
+            className={`inline-flex rounded-xl p-1 border ${
+              isLight ? 'bg-sky-100/80 border-sky-400/55' : 'bg-white/10 border-white/20'
+            }`}
+          >
             <button
               type="button"
               onClick={() => switchTab('group')}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
                 activeTab === 'group'
-                  ? 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
+                  ? isLight
+                    ? 'bg-gradient-to-r from-sky-500/25 to-pink-500/25 text-slate-950 border border-sky-500/60 shadow-sm'
+                    : 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
+                  : isLight
+                  ? 'text-slate-700 hover:text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -58,7 +69,11 @@ export default function GroupChat() {
               onClick={() => switchTab('dm')}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
                 activeTab === 'dm'
-                  ? 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
+                  ? isLight
+                    ? 'bg-gradient-to-r from-sky-500/25 to-pink-500/25 text-slate-950 border border-sky-500/60 shadow-sm'
+                    : 'bg-sky-500/25 text-white border border-sky-300/40 shadow-sm'
+                  : isLight
+                  ? 'text-slate-700 hover:text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >

@@ -18,7 +18,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from 'lucide-react'
-import { Avatar, Badge, Button, Card, PageLoadingSkeleton, PresenceBadge, ToastBanner } from '../components/ui'
+import { Avatar, Badge, Button, Card, CopyButton, PageLoadingSkeleton, PresenceBadge, ToastBanner } from '../components/ui'
 import ResetMemberPasswordModal from '../components/admin/ResetMemberPasswordModal'
 import { useAuth } from '../hooks/useAuth'
 import {
@@ -182,6 +182,7 @@ export default function MemberDetail() {
                     {profile.member_id}
                   </span>
                 </Badge>
+                <CopyButton value={profile.member_id} label="Copy Member ID" />
                 <Badge variant={statusBadgeVariant[profile.approval_status]}>
                   <span className="capitalize">{profile.approval_status}</span>
                 </Badge>

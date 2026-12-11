@@ -9,6 +9,7 @@ import { PresenceProvider } from './context/PresenceContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { ActiveMeetingProvider } from './context/ActiveMeetingContext'
 import FloatingMeetingBar from './components/meetings/FloatingMeetingBar'
+import { CookieConsentBanner } from './components/ui'
 import { useAuth } from './hooks/useAuth'
 import { getDashboardPath } from './types/auth'
 import { WireCubeLoader } from './components/animations'
@@ -96,6 +97,8 @@ function App() {
                 </Suspense>
                 {/* Floating Meeting Bar: persists across all pages during active video calls */}
                 <FloatingMeetingBar />
+                {/* Privacy-friendly Cookie & Preference Consent Banner */}
+                <CookieConsentBanner />
               </ActiveMeetingProvider>
             </PresenceProvider>
           </NotificationProvider>

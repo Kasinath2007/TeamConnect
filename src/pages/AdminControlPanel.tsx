@@ -42,6 +42,7 @@ import {
   LoginDisplayPhotoFrame,
   Modal,
   PageLoadingSkeleton,
+  PasswordStrengthMeter,
   PresenceBadge,
   ToastBanner,
 } from '../components/ui'
@@ -2474,6 +2475,7 @@ export default function AdminControlPanel() {
                         )}
                       </button>
                     </div>
+                    <PasswordStrengthMeter password={newAdminPassword} />
                   </div>
                   <div>
                     <label htmlFor="adminConfirmPw" className="block text-sm font-medium text-slate-100 mb-1">
